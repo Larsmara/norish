@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createTestDatabase, dropTestDatabase, generateTestDbName } from "../helpers/db-setup";
 
@@ -59,6 +59,9 @@ const applyDownstream = (db: ReturnType<typeof drizzle>) =>
   migrate(db, { migrationsFolder: downstream, migrationsTable: DOWNSTREAM_TABLE });
 const count = async (pool: pg.Pool, table: string) =>
   Number((await pool.query(`SELECT count(*) FROM drizzle.${table}`)).rows[0].count);
+
+// Applying ~100 migrations on a CI runner takes well over the 5 s default.
+vi.setConfig({ testTimeout: 120_000 });
 
 describe("weekly menu migrations", () => {
   it("fresh install: upstream then downstream, each in its own journal, rerun is a no-op", async () => {
