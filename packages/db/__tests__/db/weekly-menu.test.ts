@@ -1,9 +1,6 @@
 // @vitest-environment node
 /** The weekly menu: household-scoped, one row per recipe per week, and a cook/undo that is atomic. */
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -32,13 +29,6 @@ import { RepositoryTestBase } from "../helpers/repository-test-base";
 const testBase = new RepositoryTestBase("weekly_menu");
 const week = "2026-12-07"; // a Monday
 const cookedOn = "2026-12-09";
-const downstreamSql = readFileSync(
-  path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "../../src/migrations-weekly-menu/0000_weekly_menu_items.sql"
-  ),
-  "utf8"
-);
 
 let userId: string;
 let otherUserId: string;
@@ -46,9 +36,6 @@ let recipeId: string;
 
 beforeAll(async () => {
   await testBase.setup();
-  // The shared test setup applies upstream's folder only; add the downstream table.
-  for (const statement of downstreamSql.split("--> statement-breakpoint"))
-    await getTestDb().execute(sql.raw(statement));
 });
 afterAll(async () => await testBase.teardown());
 beforeEach(async () => {

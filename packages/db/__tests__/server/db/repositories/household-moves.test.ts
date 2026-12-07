@@ -1519,6 +1519,12 @@ describe("household moves", () => {
       }
       await carry("tag", mine.id, ["Vegan"]);
       await getTestDb().insert(schema.cookbooks).values({ userId: joiner.id, title: "Mine" });
+      await getTestDb()
+        .insert(schema.weeklyMenuItems)
+        .values([
+          { householdId: into, weekStart: "2026-12-07", recipeId: theirs.id },
+          { householdId: from, weekStart: "2026-12-07", recipeId: mine.id },
+        ]);
 
       const before = { into: await countsIn(into), from: await countsIn(from) };
 
@@ -1542,6 +1548,7 @@ describe("household moves", () => {
         "recurringGroceries",
         "stores",
         "tags",
+        "weeklyMenuItems",
       ]);
 
       // The fixture holds a row of the joiner's in every household table.

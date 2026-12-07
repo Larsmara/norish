@@ -13,6 +13,7 @@ import {
   plannedItems,
   recurringGroceries,
   stores,
+  weeklyMenuItems,
 } from "@norish/db/schema";
 
 import { mergeHouseholdCatalogueTx } from "./household-catalogue";
@@ -20,8 +21,14 @@ import { mergeHouseholdEntriesTx } from "./list-entries";
 
 const qb = new QueryBuilder();
 
-/** Moved as they are: groceries, Archived Groceries and plans; Stores too, with their aisles, products and links. */
-const MOVED_WHOLE = [groceries, archivedGroceries, recurringGroceries, plannedItems] as const;
+/** Moved as they are: groceries, Archived Groceries, plans and the Weekly Menu (its recipes move with the joiner, so no key can collide); Stores too, with their aisles, products and links. */
+const MOVED_WHOLE = [
+  groceries,
+  archivedGroceries,
+  recurringGroceries,
+  plannedItems,
+  weeklyMenuItems,
+] as const;
 
 /** One per household and food: where both hold one, the joined household's stays, as its members
  * set it and see it; the joiner's goes. */

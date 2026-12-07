@@ -1,5 +1,5 @@
-import { DinnerSection } from "@/features/weekly-menu/dinner-section";
 import { LibraryScreen } from "@/features/library/library-screen";
+import { DinnerSection } from "@/features/weekly-menu/dinner-section";
 
 // The Live route and the offline bootstrap draw this: Today's meals or the weekly dinners above the Library.
 export default function Home() {

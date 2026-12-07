@@ -84,7 +84,7 @@ describe("weekly menu migrations", () => {
 
     await migrate(db, { migrationsFolder: upstream027Folder() });
     await pool.query(
-      `INSERT INTO "user" (id, name, email, email_verified) VALUES ('u1','Ada','ada@example.com',true)`
+      `INSERT INTO "user" (id, name, email, "emailVerified") VALUES ('u1','Ada','ada@example.com',true)`
     );
     const before = await count(pool, "__drizzle_migrations");
 
@@ -107,7 +107,7 @@ describe("weekly menu migrations", () => {
 
     await migrate(db, { migrationsFolder: upstream });
     await pool.query(
-      `INSERT INTO "user" (id, name, email, email_verified) VALUES ('u1','Ada','ada@example.com',true)`
+      `INSERT INTO "user" (id, name, email, "emailVerified") VALUES ('u1','Ada','ada@example.com',true)`
     );
     const upstreamBefore = await count(pool, "__drizzle_migrations");
 

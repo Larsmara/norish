@@ -22,7 +22,8 @@ jobs:
     # Pushing to an rc/** branch already builds and publishes a multi-arch
     # image from this SHA, so a PR whose head is that branch would build the
     # very same image a second time and throw it away.
-    if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.head_ref, 'rc/') }}
+    # Fork: Downstream Image Verify builds the same amd64 image, so this duplicate build is skipped.
+    if: ${{ github.repository == 'norish-recipes/norish' && (github.event_name == 'workflow_dispatch' || !startsWith(github.head_ref, 'rc/')) }}
     uses: ./.github/workflows/_docker-build.yml
     secrets: inherit
     with:
