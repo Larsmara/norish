@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import MiniGroceries from "@/components/Panel/consumers/mini-groceries";
 import { useReaderToday } from "@/components/reader-today";
 import FallbackImage from "@/components/shared/fallback-image";
 import {
@@ -10,6 +9,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   PlusIcon,
+  XMarkIcon,
 } from "@heroicons/react/16/solid";
 import { PhotoIcon } from "@heroicons/react/24/outline";
 import { Button, Card, ScrollShadow } from "@heroui/react";
@@ -37,12 +37,11 @@ function DinnerCard({
   onRemove: () => void;
 }) {
   const t = useTranslations("weeklyMenu");
-  const [groceriesOpen, setGroceriesOpen] = useState(false);
   const cooked = Boolean(entry.cookedOn);
 
   return (
     <Card
-      className={`w-[168px] shrink-0 snap-start overflow-hidden rounded-2xl p-0 ${cooked ? "opacity-60" : ""}`}
+      className={`relative w-[168px] shrink-0 snap-start overflow-hidden rounded-2xl p-0 ${cooked ? "opacity-60" : ""}`}
       data-cooked={cooked}
       variant="default"
     >
@@ -71,14 +70,25 @@ function DinnerCard({
         </div>
         <Card.Content className="px-2.5 py-2">
           <Card.Title
-            className="text-foreground truncate text-xs leading-4"
+            className="text-foreground line-clamp-2 h-8 text-xs leading-4"
             title={entry.recipeName}
           >
             {entry.recipeName}
           </Card.Title>
         </Card.Content>
       </Link>
-      <div className="flex flex-col gap-1 px-2 pb-2">
+      <Button
+        isIconOnly
+        aria-label={t("remove")}
+        className="bg-overlay text-foreground absolute top-2 left-2 z-10 h-7 min-w-7 rounded-full p-0"
+        isDisabled={busy}
+        size="sm"
+        variant="tertiary"
+        onPress={onRemove}
+      >
+        <XMarkIcon aria-hidden="true" className="h-4 w-4" />
+      </Button>
+      <div className="px-2 pb-2">
         <Button
           fullWidth
           isDisabled={busy}
@@ -88,35 +98,7 @@ function DinnerCard({
         >
           {cooked ? t("undoCooked") : t("markCooked")}
         </Button>
-        <div className="flex gap-1">
-          <Button
-            className="flex-1"
-            size="sm"
-            variant="tertiary"
-            onPress={() => setGroceriesOpen(true)}
-          >
-            {t("addToGroceries")}
-          </Button>
-          <Button
-            aria-label={t("remove")}
-            isDisabled={busy}
-            size="sm"
-            variant="tertiary"
-            onPress={onRemove}
-          >
-            ×
-          </Button>
-        </div>
       </div>
-      {groceriesOpen ? (
-        <MiniGroceries
-          initialServings={entry.servings ?? undefined}
-          open={groceriesOpen}
-          originalServings={entry.servings ?? undefined}
-          recipeId={entry.recipeId}
-          onOpenChange={setGroceriesOpen}
-        />
-      ) : null}
     </Card>
   );
 }
