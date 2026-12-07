@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   label:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     runs-on: ubuntu-latest
     steps:
       - name: Add platform label

@@ -48,6 +48,7 @@ concurrency:
 
 jobs:
   plan:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Read pins
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -125,7 +126,7 @@ jobs:
   build:
     name: ${{ matrix.browser }} linux/${{ matrix.arch }}
     needs: plan
-    if: ${{ needs.plan.outputs.builds != '[]' }}
+    if: ${{ github.repository == 'norish-recipes/norish' && (needs.plan.outputs.builds != '[]') }}
     # Native runners per architecture, so the fetch stage's shell runs directly
     # rather than under QEMU.
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
@@ -214,7 +215,7 @@ jobs:
   merge:
     name: ${{ matrix.browser }} manifest
     needs: [plan, build]
-    if: ${{ needs.plan.outputs.publish != '[]' }}
+    if: ${{ github.repository == 'norish-recipes/norish' && (needs.plan.outputs.publish != '[]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -276,7 +277,7 @@ jobs:
   promote:
     name: ${{ matrix.browser }} latest
     needs: [plan, merge]
-    if: ${{ !failure() && !cancelled() && needs.plan.outputs.promote != '[]' }}
+    if: ${{ github.repository == 'norish-recipes/norish' && (!failure() && !cancelled() && needs.plan.outputs.promote != '[]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

@@ -101,4 +101,29 @@ describe("weekly menu migrations", () => {
     );
     expect(await count(pool, DOWNSTREAM_TABLE)).toBe(1);
   });
+
+  it("v0.28 install (upstream fully applied, with data): downstream applies alone and leaves upstream's journal untouched", async () => {
+    const { pool, db } = await blankDatabase();
+
+    await migrate(db, { migrationsFolder: upstream });
+    await pool.query(
+      `INSERT INTO "user" (id, name, email, email_verified) VALUES ('u1','Ada','ada@example.com',true)`
+    );
+    const upstreamBefore = await count(pool, "__drizzle_migrations");
+
+    await applyDownstream(db);
+
+    expect(await count(pool, "__drizzle_migrations")).toBe(upstreamBefore);
+    expect(await count(pool, DOWNSTREAM_TABLE)).toBe(1);
+    expect((await pool.query(`SELECT name FROM "user" WHERE id='u1'`)).rows).toEqual([
+      { name: "Ada" },
+    ]);
+    expect(
+      (
+        await pool.query(
+          "SELECT 1 FROM pg_constraint WHERE conname = 'weekly_menu_items_household_week_recipe_key'"
+        )
+      ).rowCount
+    ).toBe(1);
+  });
 });
