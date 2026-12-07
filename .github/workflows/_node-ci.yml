@@ -12,6 +12,11 @@ env:
 
 on:
   workflow_call:
+    inputs:
+      # Downstream: a Playwright title regex for tests to leave out, never a whole shard.
+      e2e-grep-invert:
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -154,7 +159,9 @@ jobs:
         run: pnpm --filter @norish/parser-api run install:deps
 
       - name: Browser E2E
-        run: pnpm --filter @norish/web run test:e2e ${{ matrix.shard != 'base-path' && format('--shard={0}/4', matrix.shard) || '' }}
+        env:
+          E2E_GREP_INVERT: ${{ inputs.e2e-grep-invert }}
+        run: pnpm --filter @norish/web run test:e2e ${{ matrix.shard != 'base-path' && format('--shard={0}/4', matrix.shard) || '' }} ${E2E_GREP_INVERT:+--grep-invert "$E2E_GREP_INVERT"}
 
       - name: Upload traces and results on failure
         if: failure()
