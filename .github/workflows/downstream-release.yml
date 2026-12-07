@@ -87,15 +87,14 @@ jobs:
           done < "$RUNNER_TEMP/focused-paths"
           echo "focused-ui=true" >> "$GITHUB_OUTPUT"
 
-  # Every check runs. Only the two E2E tests that already fail on unmodified upstream v0.28.0-beta
-  # are left out (accepted baseline exceptions, see DOWNSTREAM.md); drop this when upstream fixes them.
+  # Full remains the default. The two accepted E2E exceptions apply only to the v0.28 baseline.
   check:
     needs: resolve
     uses: ./.github/workflows/_node-ci.yml
     with:
       source-ref: ${{ needs.resolve.outputs.sha }}
       focused-ui: ${{ needs.resolve.outputs.focused-ui == 'true' }}
-      e2e-grep-invert: "a full load of the calendar draws its opening range from the document|a library card opens its recipe in a new tab and still navigates on a plain click"
+      e2e-grep-invert: ${{ startsWith(needs.resolve.outputs.tag, 'v0.28.0-beta-dinner.') && 'a full load of the calendar draws its opening range from the document|a library card opens its recipe in a new tab and still navigates on a plain click' || '' }}
 
   publish:
     needs: [resolve, check]
