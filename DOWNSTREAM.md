@@ -9,6 +9,4 @@ upstream `v0.28.0-beta`. It adds an optional weekly dinner planning mode on the 
   (`packages/db/src/migrations-weekly-menu`, journal table `__downstream_migrations`, applied after the
   upstream migrations), a `weeklyMenu` tRPC router and `apps/web/features/weekly-menu`. Upstream files
   touched are small wiring changes only.
-- Releases: pushing a `v*` tag runs the compatibility check and publishes a linux/amd64 image to
-  `ghcr.io/larsmara/norish`. Upstream releases are merged manually; nothing is rebased or deployed
-  automatically. Upstream release workflows should be disabled in the fork's Actions settings.
+- Releases: `v*-dinner.*` tags use full verification. Manual Downstream Release from `main` accepts an existing tag and defaults to full; uncheck Publish image for a verification-only run. Focused UI is opt-in and limited to the three existing weekly-menu UI components against immutable fully verified dinner.1 (run 47879154893); only exact reviewed release workflow/docs changes are also permitted. Any upstream, dependency, backend, migration, test or other change requires full verification. Refresh the pinned baseline and upstream-version guard explicitly after a fully verified upstream upgrade. Focused mode checks format/lint/types, weekly-menu unit tests and the weekly dinner browser spec; all modes build once, smoke-test the image, then optionally publish the tested image. Existing pnpm-store caching is reused. No automatic deployment.
