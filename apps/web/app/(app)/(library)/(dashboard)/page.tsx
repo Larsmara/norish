@@ -1,11 +1,11 @@
-import TodaysMeals from "@/components/dashboard/today/todays-meals";
+import { DinnerSection } from "@/features/weekly-menu/dinner-section";
 import { LibraryScreen } from "@/features/library/library-screen";
 
-// The Live route and the offline bootstrap draw this: Today's meals above the Library.
+// The Live route and the offline bootstrap draw this: Today's meals or the weekly dinners above the Library.
 export default function Home() {
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-8">
-      <TodaysMeals />
+      <DinnerSection />
       <LibraryScreen />
     </div>
   );

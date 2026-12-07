@@ -20,6 +20,11 @@ export const TODAY_SECTION_VISIBILITIES = ["always", "planned", "hidden"] as con
 
 export type TodaySectionVisibility = (typeof TODAY_SECTION_VISIBILITIES)[number];
 
+/** Downstream (weekly dinners): the dashboard's dinner section shows today's meals or the week's menu. */
+export const DINNER_VIEW_MODES = ["daily", "weekly"] as const;
+
+export type DinnerViewMode = (typeof DINNER_VIEW_MODES)[number];
+
 /** Units spelled as words ("500 grams") or as their abbreviation where one exists ("500 g"). */
 export const UNIT_STYLES = ["written", "abbreviated"] as const;
 
@@ -52,6 +57,7 @@ export const DevicePreferencesSchema = z.object({
   recipePageColor: z.enum(RECIPE_PAGE_COLORS).catch("dish"),
   todaySectionVisibility: z.enum(TODAY_SECTION_VISIBILITIES).catch("always"),
   recipeViewMode: z.enum(RECIPE_VIEW_MODES).catch("grid"),
+  dinnerViewMode: z.enum(DINNER_VIEW_MODES).catch("daily"),
 });
 
 export type DevicePreferences = z.output<typeof DevicePreferencesSchema>;

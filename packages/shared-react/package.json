@@ -18,6 +18,7 @@
     "./settled-text": "./src/settled-text/index.ts",
     "./slow-load": "./src/slow-load/index.ts",
     "./recipes": "./src/recipes/index.ts",
+    "./weekly-menu": "./src/weekly-menu/index.ts",
     "./recipes/timers": "./src/recipes/timers.ts",
     "./realtime": "./src/realtime/index.ts",
     "./offline": "./src/offline/index.ts",

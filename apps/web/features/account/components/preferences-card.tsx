@@ -21,6 +21,7 @@ import {
   useProfileQuery,
 } from "@norish/shared-react/reader";
 import {
+  DINNER_VIEW_MODES,
   RECIPE_PAGE_COLORS,
   TODAY_SECTION_VISIBILITIES,
   UNIT_STYLES,
@@ -42,6 +43,8 @@ export default function PreferencesCard() {
   const { changeLocale, isChanging } = useLocale();
   // A language save is its own mutation; a second write meanwhile would send the same held version.
   const isSaving = isUpdatingPreferences || isChanging;
+  const tDinner = useTranslations("weeklyMenu.preference");
+  const [dinnerViewMode, setDinnerViewMode] = useDevicePreference("dinnerViewMode");
   const [todaySectionVisibility, setTodaySectionVisibility] =
     useDevicePreference("todaySectionVisibility");
   const [hiddenItems, setHiddenItems] = useDevicePreference("hiddenItems");
@@ -174,6 +177,16 @@ export default function PreferencesCard() {
           options={TODAY_SECTION_VISIBILITIES}
           value={todaySectionVisibility}
           onChange={setTodaySectionVisibility}
+        />
+      </SettingRow>
+
+      <SettingRow description={tDinner("description")} title={tDinner("title")}>
+        <ChoiceSelect
+          label={tDinner("title")}
+          optionLabel={(option) => tDinner(`options.${option}`)}
+          options={DINNER_VIEW_MODES}
+          value={dinnerViewMode}
+          onChange={setDinnerViewMode}
         />
       </SettingRow>
 
