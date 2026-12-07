@@ -155,13 +155,11 @@ jobs:
 
       - name: Focused UI format, lint, types and unit tests
         if: ${{ inputs.focused-ui }}
-        env:
-          NODE_ENV: test
         run: |
           pnpm --filter @norish/web exec prettier --check features/weekly-menu
           pnpm --filter @norish/web exec eslint --flag unstable_native_nodejs_ts_config features/weekly-menu
           pnpm --filter @norish/web run typecheck
-          pnpm --filter @norish/web run test:run features/weekly-menu
+          NODE_ENV=test pnpm --filter @norish/web run test:run features/weekly-menu
 
       - name: Install Playwright browsers
         run: pnpm --filter @norish/web exec playwright install --with-deps chromium
