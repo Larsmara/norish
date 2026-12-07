@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   prune:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Delete untagged versions
     runs-on: ubuntu-latest
     timeout-minutes: 10

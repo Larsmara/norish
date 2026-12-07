@@ -266,7 +266,10 @@ export async function getPlannedItemById(
 }
 
 /** Inserts the item last in its slot, under the household lock. */
-async function insertLastTx(trx: Transaction, input: PlannedItemInsert): Promise<PlannedItem> {
+export async function insertLastTx(
+  trx: Transaction,
+  input: PlannedItemInsert
+): Promise<PlannedItem> {
   const [last] = await trx
     .select({ sortOrder: plannedItems.sortOrder })
     .from(plannedItems)
@@ -353,7 +356,8 @@ export async function plannedItemCopyState(
 export async function deletePlannedItem(
   id: string,
   householdId: string,
-  version?: number
+  version?: number,
+  conn?: Transaction
 ): Promise<
   MutationOutcome<{
     deletedItem: PlannedItem;
@@ -361,7 +365,7 @@ export async function deletePlannedItem(
     removedShareLinks: RemovedShareLink[];
   }>
 > {
-  return await db.transaction(async (trx) => {
+  return await inTransaction(conn, async (trx) => {
     await lockHousehold(trx, householdId);
 
     // Under the household lock, so the links are the item's exactly when it is deleted below.
@@ -418,10 +422,15 @@ export async function deletePlannedItemsBefore(beforeDate: string): Promise<numb
 /** Where a move puts the item; no index: last in the slot. */
 type PlannedItemMove = { date: string; slot: PlannedItemSlot; index?: number };
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Runs in the caller's transaction when given one, else in its own. */
+function inTransaction<T>(conn: Transaction | undefined, fn: (trx: Transaction) => Promise<T>) {
+  return conn ? fn(conn) : db.transaction(fn);
+}
 
 // Every write that renumbers a household's slots locks its household row first, so two queue, not deadlock.
-async function lockHousehold(trx: Transaction, householdId: string) {
+export async function lockHousehold(trx: Transaction, householdId: string) {
   await trx
     .select({ id: households.id })
     .from(households)

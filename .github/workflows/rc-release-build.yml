@@ -22,6 +22,7 @@ jobs:
   # The tag and the publish below both hang off this job, so nothing ships
   # without it going green.
   quality:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Quality
     uses: ./.github/workflows/_node-ci.yml
     secrets: inherit
@@ -30,6 +31,7 @@ jobs:
   # branch that was cut without bumping it would publish the new release's code
   # under the previous release's tag. Fails in seconds, well before quality.
   version:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Version matches branch
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -53,6 +55,7 @@ jobs:
           test -z "$stale" || { echo "Not at ${GITHUB_REF_NAME#rc/}, run pnpm version:sync:"; echo "$stale"; exit 1; }
 
   prepare-release:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Create RC tag
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -79,6 +82,7 @@ jobs:
           require-beta: "true"
 
   docker-publish:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Publish
     uses: ./.github/workflows/_docker-build.yml
     needs: prepare-release

@@ -1,0 +1,28 @@
+{
+  "title": "This week's dinners",
+  "week": "Week {week}",
+  "range": "{start} – {end}",
+  "previousWeek": "Previous week",
+  "nextWeek": "Next week",
+  "currentWeek": "This week",
+  "empty": "No dinners planned this week",
+  "addRecipe": "Add recipe",
+  "remove": "Remove from this week",
+  "markCooked": "Mark as cooked",
+  "undoCooked": "Undo cooked",
+  "cooked": "Cooked",
+  "addToGroceries": "Add to groceries",
+  "pickerTitle": "Add dinner",
+  "pickerSearch": "Search recipes",
+  "pickerEmpty": "No recipes found",
+  "error": "Could not update the weekly menu",
+  "preference": {
+    "title": "Dinner section",
+    "description": "Show today's meals or a weekly dinner menu on the dashboard",
+    "options": {
+      "daily": "Today's meals",
+      "weekly": "Weekly dinners"
+    }
+  },
+  "sourceCode": "Source code (AGPL-3.0)"
+}

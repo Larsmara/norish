@@ -23,6 +23,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Build and deploy docs to Cloudflare Pages
     runs-on: ubuntu-latest
     steps:

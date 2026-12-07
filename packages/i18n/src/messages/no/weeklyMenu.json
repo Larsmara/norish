@@ -1,0 +1,28 @@
+{
+  "title": "Ukas middager",
+  "week": "Uke {week}",
+  "range": "{start} – {end}",
+  "previousWeek": "Forrige uke",
+  "nextWeek": "Neste uke",
+  "currentWeek": "Denne uken",
+  "empty": "Ingen middager planlagt denne uken",
+  "addRecipe": "Legg til oppskrift",
+  "remove": "Fjern fra denne uken",
+  "markCooked": "Marker laget",
+  "undoCooked": "Angre laget",
+  "cooked": "Laget",
+  "addToGroceries": "Legg til i handlelisten",
+  "pickerTitle": "Legg til middag",
+  "pickerSearch": "Søk i oppskrifter",
+  "pickerEmpty": "Ingen oppskrifter funnet",
+  "error": "Kunne ikke oppdatere ukemenyen",
+  "preference": {
+    "title": "Middagsseksjon",
+    "description": "Vis dagens måltider eller ukemeny på oversikten",
+    "options": {
+      "daily": "Dagens måltider",
+      "weekly": "Ukas middager"
+    }
+  },
+  "sourceCode": "Source code (AGPL-3.0)"
+}

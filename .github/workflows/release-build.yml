@@ -14,11 +14,13 @@ permissions:
 
 jobs:
   quality:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Quality
     uses: ./.github/workflows/_node-ci.yml
     secrets: inherit
 
   prepare-release:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Create release tag
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -49,6 +51,7 @@ jobs:
         run: echo "tag=rc-v${{ steps.tag.outputs.version }}" >> "$GITHUB_OUTPUT"
 
   docker-promote:
+    if: ${{ github.repository == 'norish-recipes/norish' }}
     name: Promote images
     runs-on: ubuntu-latest
     timeout-minutes: 15
