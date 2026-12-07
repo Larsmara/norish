@@ -10,6 +10,15 @@ on:
         description: "Existing downstream release tag (e.g. v0.28.0-beta-dinner.2)"
         required: true
         type: string
+      verification-mode:
+        description: "Full verification or narrow weekly-menu UI changes"
+        type: choice
+        options: [full, focused-ui]
+        default: full
+      publish-image:
+        description: "Publish the tested image (uncheck for verification only)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -21,6 +30,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       sha: ${{ steps.source.outputs.sha }}
+      focused-ui: ${{ steps.policy.outputs.focused-ui }}
     steps:
       - name: Validate release tag
         id: tag
@@ -33,41 +43,114 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Pin tagged source
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Enforce verification scope
+        id: policy
+        env:
+          MODE: ${{ inputs.verification-mode || 'full' }}
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == full ]]; then
+            echo "focused-ui=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$EVENT" == workflow_dispatch && "$MODE" == focused-ui ]]
+          [[ "$RELEASE_TAG" =~ ^v0\.28\.0-beta-dinner\.[0-9]+$ ]]
+          # Immutable last fully verified baseline: dinner.1, successful release run 47879154893.
+          # A new upstream version requires a full release and explicit policy update.
+          BASE=d722ca4b4c7bc428900b2c3666ff299ae81d7709
+          git merge-base --is-ancestor "$BASE" "$SOURCE_SHA"
+          git diff --name-only -z --no-renames "$BASE" "$SOURCE_SHA" > "$RUNNER_TEMP/focused-paths"
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              apps/web/features/weekly-menu/weekly-dinners.tsx|apps/web/features/weekly-menu/dinner-section.tsx|apps/web/features/weekly-menu/recipe-picker.tsx)
+                # Existing ordinary source files only (no new files, symlinks or deletions).
+                [[ "$(git ls-tree "$SOURCE_SHA" -- "$file" | cut -d' ' -f1)" == 100644 ]]
+                ;;
+              .github/workflows/downstream-release.yml|.github/workflows/_node-ci.yml|.github/workflows/downstream-verify.yml|.github/actions/downstream-image/action.yml|DOWNSTREAM.md)
+                # Only the exact reviewed workflow/docs from the dispatch revision may differ.
+                git diff --quiet "$WORKFLOW_SHA" "$SOURCE_SHA" -- "$file"
+                ;;
+              *)
+                echo "Full verification required: $file" >&2
+                exit 1
+                ;;
+            esac
+          done < "$RUNNER_TEMP/focused-paths"
+          echo "focused-ui=true" >> "$GITHUB_OUTPUT"
 
-  # Every check runs. Only the two E2E tests that already fail on unmodified upstream v0.28.0-beta
-  # are left out (accepted baseline exceptions, see DOWNSTREAM.md); drop this when upstream fixes them.
+  # Full remains the default. The two accepted E2E exceptions apply only to the v0.28 baseline.
   check:
     needs: resolve
     uses: ./.github/workflows/_node-ci.yml
     with:
       source-ref: ${{ needs.resolve.outputs.sha }}
-      e2e-grep-invert: "a full load of the calendar draws its opening range from the document|a library card opens its recipe in a new tab and still navigates on a plain click"
+      focused-ui: ${{ needs.resolve.outputs.focused-ui == 'true' }}
+      e2e-grep-invert: ${{ startsWith(needs.resolve.outputs.tag, 'v0.28.0-beta-dinner.') && 'a full load of the calendar draws its opening range from the document|a library card opens its recipe in a new tab and still navigates on a plain click' || '' }}
 
   publish:
     needs: [resolve, check]
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
       contents: read
       packages: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: norish
+          POSTGRES_DB: norish
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      valkey:
+        image: valkey/valkey:9
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.sha }}
+          path: source
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v4
+      # Use the workflow revision's action, not an older release tag's missing or changed action.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tooling
+          sparse-checkout: .github/actions/downstream-image
+          persist-credentials: false
+      - uses: ./.release-tooling/.github/actions/downstream-image
+        with:
+          source-directory: source
       - uses: docker/login-action@v4
+        if: ${{ github.event_name == 'push' || inputs.publish-image }}
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./docker/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ghcr.io/larsmara/norish:${{ needs.resolve.outputs.tag }}
+      - name: Publish the exact smoke-tested image
+        if: ${{ github.event_name == 'push' || inputs.publish-image }}
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          docker tag norish-candidate:test "ghcr.io/larsmara/norish:$RELEASE_TAG"
+          docker push "ghcr.io/larsmara/norish:$RELEASE_TAG"

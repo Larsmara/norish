@@ -13,6 +13,9 @@ env:
 on:
   workflow_call:
     inputs:
+      focused-ui:
+        type: boolean
+        default: false
       source-ref:
         type: string
         default: ""
@@ -33,6 +36,7 @@ jobs:
   # run, so it is sharded across jobs below and pays its own install and build
   # in each, in parallel with this one.
   verify:
+    if: ${{ !inputs.focused-ui }}
     # Named for what it runs, not for its role: this is the only check covering
     # the unit tests now that they are steps rather than their own job, and
     # "Verify" gave no hint that a red here could be a failing test.
@@ -123,7 +127,7 @@ jobs:
   # serial spec stays whole, and are balanced by test count, not duration:
   # when one runs well past the main job, add a shard rather than reordering.
   e2e:
-    name: Browser E2E (${{ matrix.shard == 'base-path' && 'base path' || format('{0}/4', matrix.shard) }})
+    name: Browser E2E (${{ matrix.shard == 'weekly-ui' && 'weekly UI' || matrix.shard == 'base-path' && 'base path' || format('{0}/4', matrix.shard) }})
     runs-on: ubuntu-latest
     # On 2026-10-05 the unsharded suite hit 30 minutes at test 130 of 147.
     timeout-minutes: 30
@@ -131,7 +135,7 @@ jobs:
       fail-fast: false
       matrix:
         # A build for a base path runs only the base-path project (see the E2E config).
-        shard: [1, 2, 3, 4, base-path]
+        shard: ${{ fromJSON(inputs.focused-ui && '["weekly-ui"]' || '[1,2,3,4,"base-path"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -148,6 +152,14 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: ${{ matrix.shard == 'base-path' && '/norish' || '' }}
         run: pnpm run build --filter=@norish/web...
+
+      - name: Focused UI format, lint, types and unit tests
+        if: ${{ inputs.focused-ui }}
+        run: |
+          pnpm --filter @norish/web exec prettier --check features/weekly-menu
+          pnpm --filter @norish/web exec eslint --flag unstable_native_nodejs_ts_config features/weekly-menu
+          pnpm --filter @norish/web run typecheck
+          NODE_ENV=test pnpm --filter @norish/web run test:run features/weekly-menu
 
       - name: Install Playwright browsers
         run: pnpm --filter @norish/web exec playwright install --with-deps chromium
@@ -168,7 +180,12 @@ jobs:
       - name: Browser E2E
         env:
           E2E_GREP_INVERT: ${{ inputs.e2e-grep-invert }}
-        run: pnpm --filter @norish/web run test:e2e ${{ matrix.shard != 'base-path' && format('--shard={0}/4', matrix.shard) || '' }} ${E2E_GREP_INVERT:+--grep-invert "$E2E_GREP_INVERT"}
+        run: |
+          if [[ "${{ inputs.focused-ui }}" == "true" ]]; then
+            pnpm --filter @norish/web run test:e2e --project=ai ai/weekly-dinners.e2e.ts
+          else
+            pnpm --filter @norish/web run test:e2e ${{ matrix.shard != 'base-path' && format('--shard={0}/4', matrix.shard) || '' }} ${E2E_GREP_INVERT:+--grep-invert "$E2E_GREP_INVERT"}
+          fi
 
       - name: Upload traces and results on failure
         if: failure()
