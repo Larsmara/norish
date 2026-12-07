@@ -13,6 +13,9 @@ env:
 on:
   workflow_call:
     inputs:
+      source-ref:
+        type: string
+        default: ""
       # Downstream: a Playwright title regex for tests to leave out, never a whole shard.
       e2e-grep-invert:
         type: string
@@ -51,6 +54,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source-ref || github.sha }}
 
       - name: Setup toolchain and install dependencies
         id: setup
@@ -130,6 +135,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source-ref || github.sha }}
 
       - name: Setup toolchain and install dependencies
         uses: ./tooling/github/setup
