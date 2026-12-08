@@ -43,7 +43,7 @@ async function carried(baseURL: string, cookies: SessionCookies, recipeId: strin
   const recipe = (await readRecipe(baseURL, cookies, recipeId)) as FullRecipeDTO;
 
   return {
-    tags: recipe.tags.map((tag) => tag.name).sort(),
+    tags: recipe.tags.map((tag) => tag.name).sort((a, b) => a.localeCompare(b)),
     foods: recipe.recipeIngredients.map((line) => line.ingredientId),
   };
 }
@@ -101,7 +101,7 @@ for (const view of ["everyone", "household"] as const) {
       );
       const before = await carried(aiStack.baseURL, member.cookies, recipeId);
 
-      expect(before.tags).toEqual(["Manual", names.tag].sort());
+      expect(before.tags).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
       expect(await readRecipe(aiStack.baseURL, admin.cookies, recipeId)).not.toBeNull();
       // The admin's page holds the recipe before the member leaves.
       await admin.page.goto(`/recipes/${recipeId}`);
@@ -123,9 +123,9 @@ for (const view of ["everyone", "household"] as const) {
       // The recipe went with them, its Tag and food now their new household's own.
       const after = await carried(aiStack.baseURL, member.cookies, recipeId);
 
-      expect(after.tags).toEqual(["Manual", names.tag].sort());
-      expect((await ownTags(aiStack.baseURL, member.cookies)).sort()).toEqual(
-        ["Manual", names.tag].sort()
+      expect(after.tags).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
+      expect((await ownTags(aiStack.baseURL, member.cookies)).sort((a, b) => a.localeCompare(b))).toEqual(
+        ["Manual", names.tag].sort((a, b) => a.localeCompare(b))
       );
       expect(after.foods[0]).not.toBe(before.foods[0]);
       await expect(
@@ -145,8 +145,8 @@ for (const view of ["everyone", "household"] as const) {
         await expect(admin.page.getByText("Recipe Not Found")).toHaveCount(0);
       }
       // The old household keeps its own Tag.
-      expect((await ownTags(aiStack.baseURL, admin.cookies)).sort()).toEqual(
-        ["Manual", names.tag].sort()
+      expect((await ownTags(aiStack.baseURL, admin.cookies)).sort((a, b) => a.localeCompare(b))).toEqual(
+        ["Manual", names.tag].sort((a, b) => a.localeCompare(b))
       );
 
       // Joining back: the join card says the household of one is merged into the one joined.
@@ -170,10 +170,10 @@ for (const view of ["everyone", "household"] as const) {
       // The Tag and the food of the same name join the household's: one of each, the recipe on them.
       const joined = await carried(aiStack.baseURL, member.cookies, recipeId);
 
-      expect((await ownTags(aiStack.baseURL, admin.cookies)).sort()).toEqual(
-        ["Manual", names.tag].sort()
+      expect((await ownTags(aiStack.baseURL, admin.cookies)).sort((a, b) => a.localeCompare(b))).toEqual(
+        ["Manual", names.tag].sort((a, b) => a.localeCompare(b))
       );
-      expect(joined.tags).toEqual(["Manual", names.tag].sort());
+      expect(joined.tags).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
       expect(joined.foods[0]).toBe(before.foods[0]);
       expect(await readRecipe(aiStack.baseURL, admin.cookies, recipeId)).not.toBeNull();
     } finally {
