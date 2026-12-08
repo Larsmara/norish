@@ -27,9 +27,8 @@ vi.mock("@norish/shared-server/logger", () => {
   return { serverLogger: logger, createLogger: () => logger };
 });
 
-const { downloadImage, normalizeJsonLdImages } = await import(
-  "@norish/shared-server/media/storage"
-);
+const { downloadImage, normalizeJsonLdImages } =
+  await import("@norish/shared-server/media/storage");
 
 const RECIPE_ID = "0c7fcd0e-4f1a-4f5f-9a5e-92b1a54d21aa";
 let server: http.Server;
