@@ -105,6 +105,7 @@ export default function WeeklyPlanning() {
         </div>
       </header>
 
+      {accept.data?.cleanupFailed && <p role="alert" className="text-danger">{t("planning.cleanupFailed")}</p>}
       {failed && <p role="alert" className="text-danger">{t("planning.error")}</p>}
       {query.isLoading ? (
         <p role="status" className="text-muted">{t("planning.loading")}</p>

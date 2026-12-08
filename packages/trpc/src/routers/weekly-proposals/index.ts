@@ -1,11 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { RecipeImportInputSchema } from "@norish/db";
+import { deleteRecipesByIds, RecipeImportInputSchema } from "@norish/db";
 
 import type { ProposalOutcome } from "@norish/db/repositories/weekly-proposals";
 import {
   acceptWeeklyProposal,
+  clearAcceptedCandidateTags,
   createWeeklyProposal,
   editWeeklyProposal,
   getWeeklyProposal,
@@ -13,6 +14,13 @@ import {
 
 import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
+import { trpcLogger as log } from "@norish/shared-server/logger";
+import { deleteRecipeImagesDir } from "@norish/shared-server/media/storage";
+import { acrossShares, policyAudience } from "@norish/shared-server/realtime/audience";
+import { announceListsChanged } from "@norish/shared-server/realtime/list-changes";
+import { recipes } from "@norish/shared-server/realtime/recipes";
+
+import { recipeAccess } from "../recipes/helpers";
 import { enqueueRecipeUrl } from "../recipes/recipes";
 
 const weekStart = z.iso.date().refine(
@@ -86,9 +94,28 @@ export const weeklyProposalsRouter = router({
 
   accept: authedProcedure
     .input(z.object({ weekStart, version }))
-    .mutation(async ({ ctx, input }) =>
-      requireSuccess(
+    .mutation(async ({ ctx, input }) => {
+      const proposal = requireSuccess(
         await acceptWeeklyProposal({ ...input, householdId: ctx.householdId, userId: ctx.user.id })
-      )
-    ),
+      );
+      let cleanupFailed = false;
+      try {
+        const ids = await clearAcceptedCandidateTags(ctx.householdId, proposal.id);
+        const access = await recipeAccess(ctx, ids, "delete");
+        const result = await deleteRecipesByIds(
+          ids.filter(id => access.get(id) === true).map(id => ({ id, version: 1 })),
+          { householdId: ctx.householdId, proposalId: proposal.id }
+        );
+        await Promise.all(result.deletedIds.map(id => deleteRecipeImagesDir(id)));
+        if (result.deletedIds.length) {
+          void recipes.publish("deleted", { ids: result.deletedIds },
+            await acrossShares(await policyAudience(ctx.householdId)));
+        }
+        if (ids.length) await announceListsChanged(ctx.householdId);
+      } catch (err) {
+        cleanupFailed = true;
+        log.error({ err, proposalId: proposal.id }, "Accepted weekly proposal; candidate cleanup failed");
+      }
+      return { ...proposal, cleanupFailed };
+    }),
 });
