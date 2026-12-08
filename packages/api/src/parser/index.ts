@@ -5,8 +5,8 @@ import { extractSanitizedBody } from "@norish/api/parser/extraction-sanitizer";
 import { isBotCheck, plainFetch, renderPage } from "@norish/api/parser/fetch";
 import { isParseComplete, isRecipe } from "@norish/api/parser/import-triage";
 import { extractRecipeNodesFromJsonLd } from "@norish/api/parser/jsonld";
-import { extractImageCandidates, parseImages } from "@norish/api/parser/parsers/images";
 import { summarisePage } from "@norish/api/parser/page-summary";
+import { extractImageCandidates, parseImages } from "@norish/api/parser/parsers/images";
 import {
   adaptRecipeScrapersResponse,
   collectIngredientStrings,
