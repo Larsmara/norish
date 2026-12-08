@@ -2,7 +2,9 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { DbTransaction } from "@norish/db/drizzle";
 import { db } from "@norish/db/drizzle";
-import { recipes, weeklyMenuItems, weeklyProposalItems, weeklyProposals } from "@norish/db/schema";
+import { recipes, recipeTags, tags, weeklyMenuItems, weeklyProposalItems, weeklyProposals } from "@norish/db/schema";
+
+import { entryFold } from "@norish/shared/lib/fold-name";
 
 import { lockHousehold } from "./planned-items";
 import { PRIMARY_IMAGE_SQL } from "./recipe-primary-image";
@@ -222,5 +224,24 @@ export async function acceptWeeklyProposal(input: {
       .returning();
 
     return { status: "ok", proposal: accepted! };
+  });
+}
+
+/** Remove the presentation tag only from recipes actually created for this accepted proposal. */
+export async function clearAcceptedCandidateTags(householdId: string, proposalId: string) {
+  return db.transaction(async (tx) => {
+    await lockHousehold(tx, householdId);
+    const candidates = await tx.select({ id: recipes.id }).from(weeklyProposalItems)
+      .innerJoin(weeklyProposals, eq(weeklyProposals.id, weeklyProposalItems.proposalId))
+      .innerJoin(recipes, eq(recipes.id, weeklyProposalItems.recipeId))
+      .where(and(eq(weeklyProposals.id, proposalId), eq(weeklyProposals.householdId, householdId),
+        eq(weeklyProposals.status, "accepted"), eq(weeklyProposalItems.importedForProposal, true),
+        eq(recipes.householdId, householdId)));
+    const ids = candidates.map(row => row.id);
+    if (!ids.length) return [];
+    await tx.delete(recipeTags).where(and(inArray(recipeTags.recipeId, ids),
+      inArray(recipeTags.tagId, tx.select({ id: tags.id }).from(tags)
+        .where(eq(tags.nameFold, entryFold("Weekly candidate"))))));
+    return ids;
   });
 }

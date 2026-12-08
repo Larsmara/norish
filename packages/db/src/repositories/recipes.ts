@@ -60,6 +60,11 @@ import type { StepInsertWithImages } from "./steps";
 import {
   cookbookRecipes,
   households,
+  groceries,
+  householdShares,
+  savedCopies,
+  shareLinks,
+  weeklyMenuItems,
   weeklyProposals,
   weeklyProposalItems,
   measurementSystemEnum,
@@ -170,7 +175,10 @@ export async function deleteRecipeById(
  * (stale); one already gone counts as deleted, so a replayed delete succeeds.
  * Answers the links of the plan entries that went with them.
  */
-export async function deleteRecipesByIds(items: Array<{ id: string; version: number }>): Promise<{
+export async function deleteRecipesByIds(
+  items: Array<{ id: string; version: number }>,
+  proposalCleanup?: { proposalId: string; householdId: string }
+): Promise<{
   deletedIds: string[];
   staleIds: string[];
   removedShareLinks: RemovedShareLink[];
@@ -186,9 +194,41 @@ export async function deleteRecipesByIds(items: Array<{ id: string; version: num
   );
   const { deleted, removedShareLinks, changedPlans } = await db.transaction(async (trx) => {
     // Locked first, so the entries and their links go exactly with the recipes deleted below.
-    const locked = (
+    let locked = (
       await trx.select({ id: recipes.id }).from(recipes).where(matching).for("update")
     ).map((row) => row.id);
+    if (proposalCleanup) {
+      // Recheck provenance and usage after taking recipe locks. Any uncertainty keeps the recipe.
+      const eligible: string[] = [];
+      for (const id of locked) {
+        const [row] = await trx.select({ id: recipes.id }).from(recipes).where(and(
+          eq(recipes.id, id),
+          eq(recipes.householdId, proposalCleanup.householdId),
+          eq(recipes.version, 1),
+          exists(trx.select({ id: weeklyProposalItems.id }).from(weeklyProposalItems)
+            .innerJoin(weeklyProposals, eq(weeklyProposals.id, weeklyProposalItems.proposalId))
+            .where(and(eq(weeklyProposalItems.recipeId, id),
+              eq(weeklyProposals.id, proposalCleanup.proposalId),
+              eq(weeklyProposals.householdId, proposalCleanup.householdId),
+              eq(weeklyProposals.status, "accepted"),
+              eq(weeklyProposalItems.importedForProposal, true),
+              eq(weeklyProposalItems.selected, false),
+              eq(weeklyProposalItems.saveRecipe, false)))),
+          sql`not exists (select 1 from ${weeklyProposalItems} where ${weeklyProposalItems.recipeId} = ${id} and ${weeklyProposalItems.proposalId} <> ${proposalCleanup.proposalId})`,
+          sql`not exists (select 1 from ${weeklyMenuItems} where ${weeklyMenuItems.recipeId} = ${id})`,
+          sql`not exists (select 1 from ${plannedItems} where ${plannedItems.recipeId} = ${id})`,
+          sql`not exists (select 1 from ${recipeFavorites} where ${recipeFavorites.recipeId} = ${id})`,
+          sql`not exists (select 1 from ${recipeRatings} where ${recipeRatings.recipeId} = ${id})`,
+          sql`not exists (select 1 from ${cookbookRecipes} where ${cookbookRecipes.recipeId} = ${id})`,
+          sql`not exists (select 1 from ${shareLinks} where ${shareLinks.recipeId} = ${id})`,
+          sql`not exists (select 1 from ${savedCopies} where ${savedCopies.sourceRecipeId} = ${id} or ${savedCopies.recipeId} = ${id})`,
+          sql`not exists (select 1 from ${householdShares} where ${householdShares.sharingHouseholdId} = ${proposalCleanup.householdId} and ${householdShares.recipes})`,
+          sql`not exists (select 1 from ${groceries} join ${recipeIngredients} on ${groceries.recipeIngredientId} = ${recipeIngredients.id} where ${recipeIngredients.recipeId} = ${id})`
+        ));
+        if (row) eligible.push(id);
+      }
+      locked = eligible;
+    }
     const entries = inArray(plannedItems.recipeId, locked);
     const links = locked.length > 0 ? await deletePlannedItemShareLinks(trx, entries) : [];
     const plans =
@@ -198,7 +238,9 @@ export async function deleteRecipesByIds(items: Array<{ id: string; version: num
             .from(plannedItems)
             .where(entries)
         : [];
-    const rows = await trx.delete(recipes).where(matching).returning({ id: recipes.id });
+    const rows = locked.length > 0
+      ? await trx.delete(recipes).where(and(matching, inArray(recipes.id, locked))).returning({ id: recipes.id })
+      : [];
 
     return {
       deleted: rows,
