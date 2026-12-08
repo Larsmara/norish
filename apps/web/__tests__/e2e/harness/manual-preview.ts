@@ -44,7 +44,7 @@ try {
   const userId = await userIdOf(owner);
   const householdId = await getHouseholdIdForUser(userId);
   if (!householdId) throw new Error("Preview household missing");
-  const recipeIds = [];
+  const recipeIds: string[] = [];
   for (const name of ["Lemon salmon with potatoes", "Chickpea curry", "Mushroom risotto", "Tomato and lentil soup", "Fish tacos", "Roasted vegetable pasta", "Sesame tofu bowls"]) {
     recipeIds.push(await seedRecipe(userId, name, ["onion", "salt", name.startsWith("Lemon") ? "salmon" : "rice"], { servings: 4, recipeIngredients: [{ ingredientName: "onion", ingredientId: null, amount: 2, unit: null, order: 0 }, { ingredientName: "salt", ingredientId: null, amount: null, unit: null, order: 1 }, { ingredientName: name.startsWith("Lemon") ? "salmon" : "rice", ingredientId: null, amount: 400, unit: "g", order: 2 }] }));
   }
