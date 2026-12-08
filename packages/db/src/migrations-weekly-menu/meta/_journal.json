@@ -15,6 +15,13 @@
       "when": 1796724000000,
       "tag": "0001_target_servings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796730000000,
+      "tag": "0002_weekly_proposals",
+      "breakpoints": true
     }
   ]
 }
