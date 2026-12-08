@@ -5,7 +5,8 @@ import type { DbTransaction } from "@norish/db/drizzle";
 import type { GroceryInsertDto } from "@norish/shared/contracts/dto/groceries";
 import type { WeeklyRequirement } from "@norish/shared/lib/weekly-grocery-reconciliation";
 import { db } from "@norish/db/drizzle";
-import { groceries, recipeIngredients, recipes, weeklyGroceryContributions, weeklyMenuItems, weeklyProposals } from "@norish/db/schema";
+import { groceries, ingredientAliases, recipeIngredientFoods, recipeIngredients, recipes, weeklyGroceryContributions, weeklyMenuItems, weeklyProposals } from "@norish/db/schema";
+import { linkedRecipeIds } from "@norish/shared/lib/recipe-links";
 import { reconcileWeeklyGroceries } from "@norish/shared/lib/weekly-grocery-reconciliation";
 
 import { deleteGroceriesAt } from "./archived-groceries";
@@ -32,12 +33,29 @@ export async function readWeeklyGrocerySource(scope: WeekScope, tx: DbTransactio
     eq(weeklyMenuItems.householdId, scope.householdId),
     eq(weeklyMenuItems.weekStart, scope.weekStart)
   )).orderBy(asc(weeklyMenuItems.id));
-  const ids = [...new Set(menu.map(row => row.recipeId))];
+  let ids = [...new Set(menu.map(row => row.recipeId))];
   const policy = await buildPolicyCondition({ householdId: scope.householdId }, recipes.householdId, "use", tx);
-  const recipeRows = ids.length ? await tx.select().from(recipes).where(and(inArray(recipes.id, ids), policy)).orderBy(asc(recipes.id)) : [];
+  let recipeRows = ids.length ? await tx.select().from(recipes).where(and(inArray(recipes.id, ids), policy)).orderBy(asc(recipes.id)) : [];
   if (recipeRows.length !== ids.length) return null;
-  const lines = ids.length ? await tx.select().from(recipeIngredients).where(inArray(recipeIngredients.recipeId, ids)).orderBy(asc(recipeIngredients.id)) : [];
-  return { menu, recipes: recipeRows, lines };
+  let lines = ids.length ? await tx.select().from(recipeIngredients).where(inArray(recipeIngredients.recipeId, ids)).orderBy(asc(recipeIngredients.id)) : [];
+  const linked = linkedRecipeIds(lines.filter(line => recipeRows.some(recipe => recipe.id === line.recipeId && recipe.systemUsed === line.systemUsed)).map(line => line.name)).filter(id => !ids.includes(id));
+  if (linked.length) {
+    const extra = await tx.select().from(recipes).where(and(inArray(recipes.id, linked), policy)).orderBy(asc(recipes.id));
+    if (extra.length !== linked.length) return null;
+    recipeRows = [...recipeRows, ...extra];
+    ids = [...ids, ...linked];
+    lines = [...lines, ...await tx.select().from(recipeIngredients).where(inArray(recipeIngredients.recipeId, linked)).orderBy(asc(recipeIngredients.id))];
+  }
+  const foods = lines.length ? await tx.select({
+    lineId: recipeIngredientFoods.recipeIngredientId,
+    position: recipeIngredientFoods.position,
+    ingredientId: ingredientAliases.ingredientId,
+    aliasId: ingredientAliases.id,
+    name: ingredientAliases.text,
+  }).from(recipeIngredientFoods).innerJoin(ingredientAliases, eq(ingredientAliases.id, recipeIngredientFoods.ingredientAliasId))
+    .where(inArray(recipeIngredientFoods.recipeIngredientId, lines.map(line => line.id)))
+    .orderBy(asc(recipeIngredientFoods.recipeIngredientId), asc(recipeIngredientFoods.position)) : [];
+  return { menu, recipes: recipeRows, lines, foods };
 }
 
 export function sourceToken(source: NonNullable<Awaited<ReturnType<typeof readWeeklyGrocerySource>>>) {
@@ -78,7 +96,7 @@ export async function applyWeeklyGroceryPlan(scope: WeekScope, userId: string, d
   const skipped = new Set(excluded);
   const additions: { id: string; groceries: GroceryInsertDto }[] = [];
   const pending: { requirement: PreparedRequirement; id: string | null }[] = [];
-  const updated = [];
+  const updated: Awaited<ReturnType<typeof updateGroceries>> = [];
   const deletedIds: string[] = [];
   async function record(requirement: WeeklyRequirement, groceryId: string | null, version: number | null) {
     const values = { ...scope, key: requirement.key, name: requirement.name, unit: requirement.unit, amount: requirement.amount === null ? null : String(requirement.amount), groceryId, version };
@@ -116,5 +134,6 @@ export async function applyWeeklyGroceryPlan(scope: WeekScope, userId: string, d
   for (const { requirement, id } of pending) {
     await record(requirement, id, id ? created.get(id)!.version : null);
   }
-  return { created: made.created, updated: [...updated, ...made.shifted], deletedIds };
+  const finalUpdates = new Map([...updated, ...made.shifted].map(row => [row.id, row]));
+  return { created: made.created, updated: [...finalUpdates.values()], deletedIds };
 }

@@ -21,6 +21,8 @@ import { router } from "../../trpc";
 import { recipeAccess } from "../recipes/helpers";
 import { enqueueRecipeUrl } from "../recipes/recipes";
 
+import { previewWeeklyGroceries, reconcileWeeklyGroceriesData } from "./weekly-groceries";
+
 const weekStart = z.iso
   .date()
   .refine(
@@ -56,6 +58,8 @@ function requireSuccess(outcome: ProposalOutcome) {
 // Household context comes from authentication, never from the request body.
 // No client-supplied import provenance or deletion authority.
 export const weeklyProposalsRouter = router({
+  groceryPreview: authedProcedure.input(z.object({ weekStart })).query(({ ctx, input }) => previewWeeklyGroceries(ctx, input.weekStart)),
+  groceryApply: authedProcedure.input(z.object({ weekStart, token: z.string().length(64), excluded: z.array(z.string()).max(10000) })).mutation(({ ctx, input }) => reconcileWeeklyGroceriesData(ctx, input.weekStart, input.token, input.excluded)),
   get: authedProcedure
     .input(z.object({ weekStart }))
     .query(({ ctx, input }) => getWeeklyProposal(ctx.householdId, input.weekStart)),
