@@ -13,6 +13,7 @@ import { groceries } from "@norish/shared-server/realtime/groceries";
 import { storedUnit } from "@norish/shared/lib/ingredient-line";
 import { foodsToBuy, linesAsRead } from "@norish/shared/lib/line-foods";
 import { pantryIngredientFor } from "@norish/shared/lib/pantry";
+import { lineNamesNoFood } from "@norish/shared/lib/ingredient-text";
 import { linkedRecipeIds } from "@norish/shared/lib/recipe-links";
 import { scaleIngredients } from "@norish/shared/lib/scale-ingredients";
 
@@ -22,7 +23,7 @@ import { noticeGroceries } from "../stores/pricing";
 type Actor = { householdId: string; user: { id: string } };
 const conflict = () => new TRPCError({ code: "CONFLICT", message: "Weekly groceries changed. Refresh the preview." });
 
-async function prepare(ctx: Actor, scope: WeekScope) {
+async function prepare(scope: WeekScope) {
   const source = await withWeeklyGroceryLock(scope, tx => readWeeklyGrocerySource(scope, tx));
   if (!source) throw conflict();
   const [readings, pantry, units] = await Promise.all([
@@ -50,7 +51,7 @@ async function prepare(ctx: Actor, scope: WeekScope) {
         amountMax: line.amountMax === null ? null : Number(line.amountMax) };
     });
     const read = linesAsRead(lines, readings);
-    const buy = foodsToBuy(read.filter(line => line.name.trim() && !line.name.trim().startsWith("#") && !line.name.includes("(id:") && line.ingredientId));
+    const buy = foodsToBuy(read.filter(line => line.name.trim() && !lineNamesNoFood({ text: line.name, amount: line.amount }) && !line.name.includes("(id:")));
     return scaleIngredients(buy, recipe.servings, dinner.targetServings).map(line => {
       const amount = line.amountMax ?? line.amount;
       const rounded = amount === null ? null : Math.round(amount * 1000) / 1000;
@@ -73,7 +74,7 @@ async function prepare(ctx: Actor, scope: WeekScope) {
 
 export async function previewWeeklyGroceries(ctx: Actor, weekStart: string) {
   const scope = { householdId: ctx.householdId, weekStart };
-  const { source, desired } = await prepare(ctx, scope);
+  const { source, desired } = await prepare(scope);
   return withWeeklyGroceryLock(scope, async tx => {
     const latest = await readWeeklyGrocerySource(scope, tx);
     if (!latest || sourceToken(latest) !== sourceToken(source)) throw conflict();
@@ -84,7 +85,7 @@ export async function previewWeeklyGroceries(ctx: Actor, weekStart: string) {
 
 export async function reconcileWeeklyGroceriesData(ctx: Actor, weekStart: string, token: string, excluded: string[]) {
   const scope = { householdId: ctx.householdId, weekStart };
-  const { source, desired } = await prepare(ctx, scope);
+  const { source, desired } = await prepare(scope);
   const result = await writeResolved(
     () => resolveGroceryNames(desired.map(row => ({ name: row.name, recipeIngredientId: row.recipeIngredientId, lineFoodId: row.ingredientId })), { householdId: ctx.householdId, userId: ctx.user.id }),
     aliases => withWeeklyGroceryLock(scope, async tx => {

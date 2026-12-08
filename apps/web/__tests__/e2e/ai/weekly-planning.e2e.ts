@@ -5,7 +5,7 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
   const dinner = `Proposal dinner ${Date.now()}`;
   const saved = `Proposal saved ${Date.now()}`;
 
-  await seedRecipe(dinner);
+  await seedRecipe(dinner, ["flour", "salt"]);
   await seedRecipe(saved);
   await page.goto("/weekly-planning");
   await expect(page.getByRole("heading", { name: "Weekly planning" })).toBeVisible();
@@ -45,4 +45,10 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
   await expect(page.getByText("Menu accepted", { exact: true })).toBeVisible();
   await expect(dinnerCard.getByRole("button", { name: "More servings" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add recipe", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Preview grocery changes" }).click();
+  await expect(page.getByText(/Amount unspecified: flour/)).toBeVisible();
+  await page.getByRole("button", { name: "Apply grocery changes" }).click();
+  await expect(page.getByText("Grocery changes applied.")).toBeVisible();
+  await page.getByRole("button", { name: "Preview grocery changes" }).click();
+  await expect(page.getByText("No grocery changes needed.")).toBeVisible();
 });
