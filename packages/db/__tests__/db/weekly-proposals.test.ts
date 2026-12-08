@@ -2,14 +2,17 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { recipeEntryNames } from "@norish/db/repositories/list-entries";
+import { createRecipeWithRefs, deleteRecipesByIds } from "@norish/db/repositories/recipes";
 import { addWeeklyMenuItem, listWeeklyMenu } from "@norish/db/repositories/weekly-menu";
 import {
   acceptWeeklyProposal,
+  clearAcceptedCandidateTags,
   createWeeklyProposal,
   editWeeklyProposal,
   getWeeklyProposal,
 } from "@norish/db/repositories/weekly-proposals";
-import { recipes } from "@norish/db/schema";
+import { recipeFavorites, recipes, weeklyProposalItems } from "@norish/db/schema";
 
 import { createTestRecipe, createTestUser, getTestDb, testHouseholdOf } from "../helpers/db-test-helpers";
 import { RepositoryTestBase } from "../helpers/repository-test-base";
@@ -151,5 +154,76 @@ describe("weekly proposals", () => {
     expect(proposal.items).toMatchObject([{ recipeId: null, selected: true }]);
     expect(await accept(proposal.version)).toMatchObject({ status: "unavailable" });
     expect(await listWeeklyMenu(householdId, weekStart)).toEqual([]);
+  });
+});
+
+describe("proposal import provenance and cleanup", () => {
+  const payload = {
+    name: "Candidate",
+    systemUsed: "metric" as const,
+    recipeIngredients: [],
+    ingredientResolutions: new Map(),
+    tags: [],
+    cuisines: [],
+    categories: [],
+    steps: [],
+    images: [],
+    videos: [],
+  };
+
+  async function importCandidate(proposalId: string, id = crypto.randomUUID()) {
+    await createRecipeWithRefs(id, userId, payload, {}, undefined, "AI imported", {
+      proposalId,
+      householdId,
+    });
+    return id;
+  }
+
+  it("records only new inserts and retains late imports", async () => {
+    await create([recipeId]);
+    const proposal = (await read())!;
+    const id = await importCandidate(proposal.id);
+    await importCandidate(proposal.id, recipeId);
+    await importCandidate(proposal.id, id);
+    const items = await getTestDb().select().from(weeklyProposalItems)
+      .where(eq(weeklyProposalItems.proposalId, proposal.id));
+    expect(items).toHaveLength(2);
+    expect(items.find(item => item.recipeId === id)?.importedForProposal).toBe(true);
+    expect(items.find(item => item.recipeId === recipeId)?.importedForProposal).toBe(false);
+    expect(await recipeEntryNames("tag", id)).toEqual(["AI imported", "Weekly candidate"]);
+    expect((await read())?.version).toBe(proposal.version + 1);
+    await accept((await read())!.version);
+    const late = await importCandidate(proposal.id);
+    expect(await recipeEntryNames("tag", late)).toEqual(["AI imported"]);
+    expect((await read())?.items).toHaveLength(2);
+  });
+
+  it("deletes only rejected pristine imports and preserves proposal history", async () => {
+    await create([recipeId]);
+    const proposal = (await read())!;
+    const rejected = await importCandidate(proposal.id);
+    const selected = await importCandidate(proposal.id);
+    const saved = await importCandidate(proposal.id);
+    const edited = await importCandidate(proposal.id);
+    const favorite = await importCandidate(proposal.id);
+    const planned = await importCandidate(proposal.id);
+    await selectRecipe(selected, true);
+    await selectRecipe(saved, false, true);
+    await getTestDb().update(recipes).set({ version: 2 }).where(eq(recipes.id, edited));
+    await getTestDb().insert(recipeFavorites).values({ userId, recipeId: favorite });
+    await addWeeklyMenuItem({ householdId, weekStart, recipeId: planned, addedBy: userId });
+    await accept((await read())!.version);
+    const ids = await clearAcceptedCandidateTags(householdId, proposal.id);
+    expect(ids).toHaveLength(6);
+    const result = await deleteRecipesByIds(
+      [...ids, recipeId].map(id => ({ id, version: 1 })),
+      { householdId, proposalId: proposal.id }
+    );
+    expect(result.deletedIds).toEqual([rejected]);
+    expect(result.staleIds.sort()).toEqual([recipeId, selected, saved, edited, favorite, planned].sort());
+    expect(await recipeEntryNames("tag", selected)).toEqual(["AI imported"]);
+    expect((await read())?.status).toBe("accepted");
+    expect((await read())?.items).toHaveLength(7);
+    expect((await read())?.items.some(item => item.recipeId === null)).toBe(true);
   });
 });
