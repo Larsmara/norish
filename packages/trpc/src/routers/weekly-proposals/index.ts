@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { RecipeImportInputSchema } from "@norish/db";
+
 import type { ProposalOutcome } from "@norish/db/repositories/weekly-proposals";
 import {
   acceptWeeklyProposal,
@@ -11,6 +13,7 @@ import {
 
 import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
+import { enqueueRecipeUrl } from "../recipes/recipes";
 
 const weekStart = z.iso.date().refine(
   (value) => new Date(`${value}T00:00:00Z`).getUTCDay() === 1,
@@ -54,6 +57,26 @@ export const weeklyProposalsRouter = router({
     .mutation(async ({ ctx, input }) =>
       requireSuccess(await createWeeklyProposal({ ...input, householdId: ctx.householdId }))
     ),
+
+  importRecipe: authedProcedure
+    .input(RecipeImportInputSchema.extend({ weekStart }))
+    .mutation(async ({ ctx, input }) => {
+      const proposal = await getWeeklyProposal(ctx.householdId, input.weekStart);
+
+      if (!proposal || proposal.status !== "proposed") {
+        throw new TRPCError({ code: "CONFLICT", message: "An open proposal is required" });
+      }
+
+      const result = await enqueueRecipeUrl(ctx, {
+        url: input.url,
+        origin: "ai",
+        proposalId: proposal.id,
+      });
+
+      // Existing recipes are ordinary references, never newly imported candidates.
+      // The caller adds them using edit after verifying the returned recipe.
+      return result;
+    }),
 
   edit: authedProcedure
     .input(z.object({ weekStart, version, edit }))

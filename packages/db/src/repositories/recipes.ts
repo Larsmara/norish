@@ -1047,14 +1047,16 @@ function lockRecipeEntryFoldsTx(
   tx: DbTransaction,
   payload: { tags?: readonly { name: string }[]; categories?: readonly string[] },
   entryOptions: EntryWriteOptions,
-  originTag?: string
+  originTag?: string,
+  candidate = false
 ) {
-  if (entryOptions.createEntries === false && !originTag) return;
+  if (entryOptions.createEntries === false && !originTag && !candidate) return;
 
   return lockEntryNamesTx(tx, {
     tag: [
       ...(entryOptions.createEntries === false ? [] : (payload.tags ?? []).map((tag) => tag.name)),
       ...(originTag ? [originTag] : []),
+      ...(candidate ? ["Weekly candidate"] : []),
     ],
     category:
       entryOptions.createEntries !== false && payload.categories
@@ -1188,10 +1190,7 @@ export async function createRecipeWithRefs(
         candidate = true;
       }
     }
-    const entryPayload = candidate
-      ? { ...payload, tags: [...payload.tags, { name: "Weekly candidate" }] }
-      : payload;
-    await lockRecipeEntryFoldsTx(tx, entryPayload, entryOptions, originTag);
+    await lockRecipeEntryFoldsTx(tx, payload, entryOptions, originTag, candidate);
     if (payload.tags.length) {
       await replaceRecipeEntriesByNameTx(
         tx,
