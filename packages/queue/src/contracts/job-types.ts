@@ -13,6 +13,7 @@ export interface RecipeImportJobData {
   householdId: string;
   forceAI?: boolean;
   origin?: "ai" | "manual";
+  proposalId?: string;
 }
 
 export type AddImportJobResult =

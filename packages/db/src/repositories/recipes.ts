@@ -59,6 +59,9 @@ import type { RemovedShareLink } from "./share-link-helpers";
 import type { StepInsertWithImages } from "./steps";
 import {
   cookbookRecipes,
+  households,
+  weeklyProposals,
+  weeklyProposalItems,
   measurementSystemEnum,
   plannedItems,
   recipeFavorites,
@@ -1074,7 +1077,8 @@ export async function createRecipeWithRefs(
   input: WithIngredientResolutions<FullRecipeInsertDTO>,
   entryOptions: EntryWriteOptions = {},
   copy?: RecipeCopy,
-  originTag?: string
+  originTag?: string,
+  proposalImport?: { proposalId: string; householdId: string }
 ): Promise<CreateRecipeResult | null> {
   const resolutions = input.ingredientResolutions;
   const parsed = FullRecipeInsertSchema.safeParse(input);
@@ -1116,6 +1120,10 @@ export async function createRecipeWithRefs(
   };
 
   const result = await db.transaction(async (tx): Promise<CreateRecipeResult> => {
+    if (proposalImport) {
+      await tx.select({ id: households.id }).from(households)
+        .where(eq(households.id, proposalImport.householdId)).for("no key update");
+    }
     if (copy) {
       // Decided under the household's lock, so of two saves at once the second finds the first.
       await lockHouseholdCopiesTx(tx, copy.householdId);
@@ -1163,8 +1171,27 @@ export async function createRecipeWithRefs(
     const rid = inserted.id;
 
     if (copy?.savedFrom) await rememberRecipeCopyTx(tx, rid, copy.savedFrom);
-    await lockRecipeHouseholdsTx(tx, { recipeIds: [rid] });
-    await lockRecipeEntryFoldsTx(tx, payload, entryOptions, originTag);
+    const recipeHouseholds = await lockRecipeHouseholdsTx(tx, { recipeIds: [rid] });
+    let candidate = false;
+    if (proposalImport && recipeHouseholds.get(rid) === proposalImport.householdId) {
+      const [proposal] = await tx.select({ id: weeklyProposals.id }).from(weeklyProposals)
+        .where(and(eq(weeklyProposals.id, proposalImport.proposalId),
+          eq(weeklyProposals.householdId, proposalImport.householdId),
+          eq(weeklyProposals.status, "proposed")));
+      if (proposal) {
+        await tx.insert(weeklyProposalItems).values({
+          proposalId: proposal.id, recipeId: rid, importedForProposal: true,
+        });
+        await tx.update(weeklyProposals).set({
+          version: sql`${weeklyProposals.version} + 1`, updatedAt: new Date(),
+        }).where(eq(weeklyProposals.id, proposal.id));
+        candidate = true;
+      }
+    }
+    const entryPayload = candidate
+      ? { ...payload, tags: [...payload.tags, { name: "Weekly candidate" }] }
+      : payload;
+    await lockRecipeEntryFoldsTx(tx, entryPayload, entryOptions, originTag);
     if (payload.tags.length) {
       await replaceRecipeEntriesByNameTx(
         tx,
@@ -1176,6 +1203,7 @@ export async function createRecipeWithRefs(
     }
 
     if (originTag) await appendRecipeEntriesTx(tx, "tag", rid, [originTag]);
+    if (candidate) await appendRecipeEntriesTx(tx, "tag", rid, ["Weekly candidate"]);
 
     if (payload.cuisines.length) {
       await replaceRecipeEntryIdsTx(tx, "cuisine", rid, payload.cuisines);

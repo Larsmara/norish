@@ -148,7 +148,8 @@ async function processImportJob(job: Job<RecipeImportJobData>): Promise<string> 
     householdId,
     parseResult.recipe,
     undefined,
-    job.data.origin === "ai" ? "AI imported" : job.data.origin === "manual" ? "Manual" : undefined
+    job.data.origin === "ai" ? "AI imported" : job.data.origin === "manual" ? "Manual" : undefined,
+    ...(job.data.proposalId ? [{ proposalId: job.data.proposalId, householdId: job.data.householdId }] : [])
   );
   const createdId = created?.recipeId;
 

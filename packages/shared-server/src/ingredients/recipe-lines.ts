@@ -158,7 +158,7 @@ export function createResolvedRecipe(
   userId: string,
   payload: FullRecipeInsertDTO,
   actor: LineActor,
-  options: { entryOptions?: EntryWriteOptions; copy?: RecipeCopy; originTag?: string } = {}
+  options: { entryOptions?: EntryWriteOptions; copy?: RecipeCopy; originTag?: string; proposalImport?: { proposalId: string; householdId: string } } = {}
 ): Promise<CreateRecipeResult | null> {
   return writeResolved(
     async () => {
@@ -176,7 +176,8 @@ export function createResolvedRecipe(
         resolved,
         options.entryOptions,
         options.copy,
-        options.originTag
+        options.originTag,
+        options.proposalImport
       )
   ).then(async (created) => {
     // Its Tags, Cuisines and Categories may be new entries, and count one recipe more.
