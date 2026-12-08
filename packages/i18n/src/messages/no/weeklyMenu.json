@@ -38,6 +38,7 @@
     "save": "Lagre oppskrift",
     "unavailable": "Oppskrift utilgjengelig",
     "error": "Kunne ikke oppdatere forslaget. Oppdater siden og prøv igjen.",
-    "loading": "Laster forslag…"
+    "loading": "Laster forslag…",
+    "cleanupFailed": "Ukeplanen er godkjent, men opprydding av oppskrifter mislyktes."
   }
 }

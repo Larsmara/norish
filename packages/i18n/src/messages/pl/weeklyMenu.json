@@ -38,6 +38,7 @@
     "save": "Save recipe",
     "unavailable": "Recipe unavailable",
     "error": "Could not update the proposal. Refresh and try again.",
-    "loading": "Loading proposal…"
+    "loading": "Loading proposal…",
+    "cleanupFailed": "The week was accepted, but recipe cleanup failed."
   }
 }
