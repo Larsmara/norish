@@ -64,7 +64,7 @@ describe("groupGroceriesByIngredient", () => {
     expect(groups).toHaveLength(2);
     expect(groups[0]).toMatchObject({ hasUnknownAmount: true, totalAmount: 0 });
     expect(groups[1]).toMatchObject({ hasUnknownAmount: false, totalAmount: 2 });
-    expect(new Set(groups.map(group => group.groupKey)).size).toBe(2);
+    expect(new Set(groups.map((group) => group.groupKey)).size).toBe(2);
   });
   it("keeps a measured line and an unmeasured one of the same name apart", () => {
     const groups = groupsOf([grocery("heavy cream"), grocery("heavy cream", 300, "g")]);

@@ -71,28 +71,28 @@ export async function addWeeklyMenuItem(input: {
   targetServings?: number;
 }): Promise<Row> {
   return db.transaction(async (tx) => {
-  await lockHousehold(tx, input.householdId);
-  await tx
-    .insert(weeklyMenuItems)
-    .values(input)
-    .onConflictDoNothing({
-      target: [weeklyMenuItems.householdId, weeklyMenuItems.weekStart, weeklyMenuItems.recipeId],
-    });
+    await lockHousehold(tx, input.householdId);
+    await tx
+      .insert(weeklyMenuItems)
+      .values(input)
+      .onConflictDoNothing({
+        target: [weeklyMenuItems.householdId, weeklyMenuItems.weekStart, weeklyMenuItems.recipeId],
+      });
 
-  const [row] = await tx
-    .select()
-    .from(weeklyMenuItems)
-    .where(
-      and(
-        eq(weeklyMenuItems.householdId, input.householdId),
-        eq(weeklyMenuItems.weekStart, input.weekStart),
-        eq(weeklyMenuItems.recipeId, input.recipeId)
-      )
-    );
+    const [row] = await tx
+      .select()
+      .from(weeklyMenuItems)
+      .where(
+        and(
+          eq(weeklyMenuItems.householdId, input.householdId),
+          eq(weeklyMenuItems.weekStart, input.weekStart),
+          eq(weeklyMenuItems.recipeId, input.recipeId)
+        )
+      );
 
-  if (!row) throw new Error("Failed to add weekly menu item");
+    if (!row) throw new Error("Failed to add weekly menu item");
 
-  return row;
+    return row;
   });
 }
 
@@ -103,31 +103,31 @@ export async function updateWeeklyMenuServings(
   targetServings: number
 ): Promise<Row | null> {
   return db.transaction(async (tx) => {
-  await lockHousehold(tx, householdId);
-  const [row] = await tx
-    .update(weeklyMenuItems)
-    .set({
-      targetServings,
-      updatedAt: new Date(),
-      version: sql`${weeklyMenuItems.version} + 1`,
-    })
-    .where(and(eq(weeklyMenuItems.householdId, householdId), eq(weeklyMenuItems.id, id)))
-    .returning();
+    await lockHousehold(tx, householdId);
+    const [row] = await tx
+      .update(weeklyMenuItems)
+      .set({
+        targetServings,
+        updatedAt: new Date(),
+        version: sql`${weeklyMenuItems.version} + 1`,
+      })
+      .where(and(eq(weeklyMenuItems.householdId, householdId), eq(weeklyMenuItems.id, id)))
+      .returning();
 
-  return row ?? null;
+    return row ?? null;
   });
 }
 
 /** Removes the row; a calendar entry already made by "Mark as cooked" stays (it happened). */
 export async function removeWeeklyMenuItem(householdId: string, id: string): Promise<boolean> {
   return db.transaction(async (tx) => {
-  await lockHousehold(tx, householdId);
-  const rows = await tx
-    .delete(weeklyMenuItems)
-    .where(and(eq(weeklyMenuItems.householdId, householdId), eq(weeklyMenuItems.id, id)))
-    .returning({ id: weeklyMenuItems.id });
+    await lockHousehold(tx, householdId);
+    const rows = await tx
+      .delete(weeklyMenuItems)
+      .where(and(eq(weeklyMenuItems.householdId, householdId), eq(weeklyMenuItems.id, id)))
+      .returning({ id: weeklyMenuItems.id });
 
-  return rows.length > 0;
+    return rows.length > 0;
   });
 }
 

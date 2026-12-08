@@ -12,8 +12,8 @@ import { useWeeklyProposal } from "@norish/shared-react/weekly-menu";
 import { parseDateKey } from "@norish/shared/lib/helpers";
 
 import RecipePicker from "./recipe-picker";
-import WeeklyGroceries from "./weekly-groceries";
 import { isoWeekNumber, shiftWeek, weekEnd, weekStartOf } from "./week";
+import WeeklyGroceries from "./weekly-groceries";
 
 export default function WeeklyPlanning() {
   const t = useTranslations("weeklyMenu");

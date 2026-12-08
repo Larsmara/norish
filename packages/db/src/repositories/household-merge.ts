@@ -13,8 +13,8 @@ import {
   plannedItems,
   recurringGroceries,
   stores,
-  weeklyMenuItems,
   weeklyGroceryContributions,
+  weeklyMenuItems,
   weeklyProposals,
 } from "@norish/db/schema";
 

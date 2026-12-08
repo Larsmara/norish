@@ -5,7 +5,9 @@ import { households } from "./households";
 export const weeklyGroceryContributions = pgTable(
   "weekly_grocery_contributions",
   {
-    householdId: uuid("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
     weekStart: date("week_start").notNull(),
     key: text("key").notNull(),
     name: text("name").notNull(),

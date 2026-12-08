@@ -13,9 +13,11 @@ export default function WeeklyGroceries({ weekStart }: { weekStart: string }) {
   const [excluded, setExcluded] = useState<string[]>([]);
   const plan = preview.data;
   const busy = preview.isPending || apply.isPending;
-  const actionable = plan?.changes.some(change => change.kind !== "preserve");
+  const actionable = plan?.changes.some((change) => change.kind !== "preserve");
   const format = (row: { name: string; amount: number | null; unit: string | null }) =>
-    [row.amount === null ? t("unknown") : row.amount, row.unit, row.name].filter(value => value !== null && value !== "").join(" ");
+    [row.amount === null ? t("unknown") : row.amount, row.unit, row.name]
+      .filter((value) => value !== null && value !== "")
+      .join(" ");
 
   return (
     <Card className="flex flex-col gap-3 p-4">
@@ -24,20 +26,42 @@ export default function WeeklyGroceries({ weekStart }: { weekStart: string }) {
           <h2 className="font-semibold">{t("title")}</h2>
           <p className="text-muted text-sm">{t("description")}</p>
         </div>
-        <Button isDisabled={busy} variant="secondary" onPress={() => {
-          apply.reset();
-          setExcluded([]);
-          preview.mutate();
-        }}>{t("preview")}</Button>
+        <Button
+          isDisabled={busy}
+          variant="secondary"
+          onPress={() => {
+            apply.reset();
+            setExcluded([]);
+            preview.mutate();
+          }}
+        >
+          {t("preview")}
+        </Button>
       </div>
-      {(preview.isError || apply.isError) && <p role="alert" className="text-danger">{t("error")}</p>}
-      {apply.isSuccess && <p role="status">{t("success")} <Link href="/groceries" className="text-accent">{t("open")}</Link></p>}
+      {(preview.isError || apply.isError) && (
+        <p role="alert" className="text-danger">
+          {t("error")}
+        </p>
+      )}
+      {apply.isSuccess && (
+        <p role="status">
+          {t("success")}{" "}
+          <Link href="/groceries" className="text-accent">
+            {t("open")}
+          </Link>
+        </p>
+      )}
       {plan && !apply.isSuccess && !preview.isPending && (
         <>
           {plan.changes.length === 0 && <p role="status">{t("unchanged")}</p>}
           <ul className="divide-border divide-y">
-            {plan.changes.map(change => {
-              const row = change.kind === "add" ? change.next : change.kind === "remove" ? change.previous.requirement : change.next ?? change.previous.requirement;
+            {plan.changes.map((change) => {
+              const row =
+                change.kind === "add"
+                  ? change.next
+                  : change.kind === "remove"
+                    ? change.previous.requirement
+                    : (change.next ?? change.previous.requirement);
               const key = row.key;
               const pantry = plan.pantryKeys.includes(key);
               return (
@@ -51,7 +75,16 @@ export default function WeeklyGroceries({ weekStart }: { weekStart: string }) {
                   </div>
                   {change.kind === "add" && pantry && (
                     <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={excluded.includes(key)} disabled={busy} onChange={event => setExcluded(old => event.target.checked ? [...old, key] : old.filter(id => id !== key))} />
+                      <input
+                        type="checkbox"
+                        checked={excluded.includes(key)}
+                        disabled={busy}
+                        onChange={(event) =>
+                          setExcluded((old) =>
+                            event.target.checked ? [...old, key] : old.filter((id) => id !== key)
+                          )
+                        }
+                      />
                       {t("exclude")}
                     </label>
                   )}
@@ -59,8 +92,15 @@ export default function WeeklyGroceries({ weekStart }: { weekStart: string }) {
               );
             })}
           </ul>
-          {plan.changes.some(change => change.kind === "preserve") && <p className="text-muted text-sm">{t("protected")}</p>}
-          <Button isDisabled={busy || !actionable || apply.isError || preview.isError} onPress={() => apply.mutate({ weekStart, token: plan.token, excluded })}>{t("apply")}</Button>
+          {plan.changes.some((change) => change.kind === "preserve") && (
+            <p className="text-muted text-sm">{t("protected")}</p>
+          )}
+          <Button
+            isDisabled={busy || !actionable || apply.isError || preview.isError}
+            onPress={() => apply.mutate({ weekStart, token: plan.token, excluded })}
+          >
+            {t("apply")}
+          </Button>
         </>
       )}
     </Card>

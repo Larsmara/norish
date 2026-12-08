@@ -20,7 +20,6 @@ import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
 import { recipeAccess } from "../recipes/helpers";
 import { enqueueRecipeUrl } from "../recipes/recipes";
-
 import { previewWeeklyGroceries, reconcileWeeklyGroceriesData } from "./weekly-groceries";
 
 const weekStart = z.iso
@@ -58,8 +57,20 @@ function requireSuccess(outcome: ProposalOutcome) {
 // Household context comes from authentication, never from the request body.
 // No client-supplied import provenance or deletion authority.
 export const weeklyProposalsRouter = router({
-  groceryPreview: authedProcedure.input(z.object({ weekStart })).query(({ ctx, input }) => previewWeeklyGroceries(ctx, input.weekStart)),
-  groceryApply: authedProcedure.input(z.object({ weekStart, token: z.string().length(64), excluded: z.array(z.string()).max(10000) })).mutation(({ ctx, input }) => reconcileWeeklyGroceriesData(ctx, input.weekStart, input.token, input.excluded)),
+  groceryPreview: authedProcedure
+    .input(z.object({ weekStart }))
+    .query(({ ctx, input }) => previewWeeklyGroceries(ctx, input.weekStart)),
+  groceryApply: authedProcedure
+    .input(
+      z.object({
+        weekStart,
+        token: z.string().length(64),
+        excluded: z.array(z.string()).max(10000),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      reconcileWeeklyGroceriesData(ctx, input.weekStart, input.token, input.excluded)
+    ),
   get: authedProcedure
     .input(z.object({ weekStart }))
     .query(({ ctx, input }) => getWeeklyProposal(ctx.householdId, input.weekStart)),
@@ -99,10 +110,15 @@ export const weeklyProposalsRouter = router({
   accept: authedProcedure
     .input(z.object({ weekStart, version }))
     .mutation(async ({ ctx, input }) => {
-      const outcome = await acceptWeeklyProposal({ ...input, householdId: ctx.householdId, userId: ctx.user.id });
+      const outcome = await acceptWeeklyProposal({
+        ...input,
+        householdId: ctx.householdId,
+        userId: ctx.user.id,
+      });
       const proposal = requireSuccess(outcome);
       // A replay must never reconsider a candidate previously retained for safety.
-      if (outcome.status !== "ok" || !outcome.newlyAccepted) return { ...proposal, cleanupFailed: false };
+      if (outcome.status !== "ok" || !outcome.newlyAccepted)
+        return { ...proposal, cleanupFailed: false };
       let cleanupFailed = false;
       try {
         const ids = await clearAcceptedCandidateTags(ctx.householdId, proposal.id);

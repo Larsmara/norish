@@ -137,8 +137,13 @@ export function groupGroceriesByIngredient(
 
       // One unit, so one total; a line that states no amount stands for one of
       // whatever its group counts.
-      const hasUnknownAmount = sortedItems.some(g => g.recipeIngredientId != null && shownAmount(g) == null);
-      const totalAmount = sortedItems.reduce((sum, g) => sum + (shownAmount(g) ?? (hasUnknownAmount ? 0 : 1)), 0);
+      const hasUnknownAmount = sortedItems.some(
+        (g) => g.recipeIngredientId != null && shownAmount(g) == null
+      );
+      const totalAmount = sortedItems.reduce(
+        (sum, g) => sum + (shownAmount(g) ?? (hasUnknownAmount ? 0 : 1)),
+        0
+      );
       const displayUnit = normalizedUnit || null;
 
       const sources: GroupedGrocerySource[] = sortedItems.map((grocery) => ({

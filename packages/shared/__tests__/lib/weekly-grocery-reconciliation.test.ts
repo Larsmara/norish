@@ -11,7 +11,8 @@ const changed = { ...requirement, amount: 200 };
 describe("weekly grocery reconciliation", () => {
   it("scales original yield once and retains unknown amounts", () => {
     expect(scaleIngredients([{ amount: 400 }, { amount: null }], 4, 2)).toEqual([
-      { amount: 200 }, { amount: null },
+      { amount: 200 },
+      { amount: null },
     ]);
   });
 

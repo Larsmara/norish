@@ -53,7 +53,8 @@ const steps: Step[] = workflow
   .slice(1)
   .map((block) => ({
     name: /^name:[ \t]*(.+)$/m.exec(block)![1]!.trim(),
-    run: /^ {8}run:[ \t]*\|[ \t]*\n((?: {10}[^\n]*\n?)+)/m.exec(block)?.[1]?.trim() ??
+    run:
+      /^ {8}run:[ \t]*\|[ \t]*\n((?: {10}[^\n]*\n?)+)/m.exec(block)?.[1]?.trim() ??
       /^ {8}run:[ \t]*(.+)$/m.exec(block)?.[1]?.trim(),
     nodeEnv: /^ {8}env:\n(?:[ \t]+.*\n)*?[ \t]+NODE_ENV:[ \t]*(\S+)/m
       .exec(block)?.[1]
@@ -151,9 +152,7 @@ describe("CI quality gates", () => {
   it("runs every gate through a package script", () => {
     for (const entry of gates) {
       const lines = (entry!.run ?? "").split("\n").map((line) => line.trim());
-      const commands = lines.filter(
-        (line) => line && !/^(if .+; then|else|fi)$/.test(line)
-      );
+      const commands = lines.filter((line) => line && !/^(if .+; then|else|fi)$/.test(line));
 
       expect(commands.length, entry!.name).toBeGreaterThan(0);
       for (const command of commands) {

@@ -141,7 +141,10 @@ export class ProductionStack {
     // directory of its own, and a free port once it starts.
     const worker = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
-    this.runtimeDir = path.join(E2E_RUNTIME_DIR, options.previewHost ? "manual-preview" : `${options.project}-${worker}`);
+    this.runtimeDir = path.join(
+      E2E_RUNTIME_DIR,
+      options.previewHost ? "manual-preview" : `${options.project}-${worker}`
+    );
     this.uploadsDir = path.join(this.runtimeDir, "uploads");
   }
 

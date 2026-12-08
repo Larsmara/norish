@@ -19,7 +19,8 @@ import { buildPolicyCondition } from "./recipes";
 type Proposal = typeof weeklyProposals.$inferSelect;
 
 export type ProposalOutcome =
-  { status: "notFound" | "conflict" | "unavailable" } | { status: "ok"; proposal: Proposal; newlyAccepted?: boolean };
+  | { status: "notFound" | "conflict" | "unavailable" }
+  | { status: "ok"; proposal: Proposal; newlyAccepted?: boolean };
 
 const scope = (householdId: string, weekStart: string) =>
   and(eq(weeklyProposals.householdId, householdId), eq(weeklyProposals.weekStart, weekStart));

@@ -27,7 +27,6 @@ import {
   updateGroceries,
 } from "@norish/db";
 import { withTransaction } from "@norish/db/drizzle";
-import { weeklyGroceryIds } from "@norish/db/repositories/weekly-groceries";
 import {
   listRecurringGroceriesByHousehold,
   ownRecurringGroceryExists,
@@ -36,6 +35,7 @@ import {
   findBestIngredientStorePreference,
   upsertIngredientStorePreference,
 } from "@norish/db/repositories/stores";
+import { weeklyGroceryIds } from "@norish/db/repositories/weekly-groceries";
 import { getUnits } from "@norish/shared-server/config/server-config-loader";
 import {
   groceryParts,
