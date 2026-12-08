@@ -24,5 +24,20 @@
       "weekly": "Ukas middager"
     }
   },
-  "sourceCode": "Source code (AGPL-3.0)"
+  "sourceCode": "Source code (AGPL-3.0)",
+  "planning": {
+    "title": "Ukeplanlegging",
+    "description": "Se gjennom middagsforslag sammen og velg hva dere vil lage eller beholde.",
+    "review": "Se gjennom forslag",
+    "accepted": "Ukemeny godkjent",
+    "counts": "{selected} middager valgt · {saved} kun lagret",
+    "accept": "Godkjenn ukemeny",
+    "confirm": "Godkjenn {selected} middager og behold {saved} ekstra oppskrifter? Dette avslutter forslaget.",
+    "empty": "Ingen forslag ennå. Legg til en oppskrift for å begynne.",
+    "dinner": "Middag",
+    "save": "Lagre oppskrift",
+    "unavailable": "Oppskrift utilgjengelig",
+    "error": "Kunne ikke oppdatere forslaget. Oppdater siden og prøv igjen.",
+    "loading": "Laster forslag…"
+  }
 }
