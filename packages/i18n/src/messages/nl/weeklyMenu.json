@@ -40,5 +40,23 @@
     "error": "Could not update the proposal. Refresh and try again.",
     "loading": "Loading proposal…",
     "cleanupFailed": "The week was accepted, but recipe cleanup failed."
+  },
+  "groceries": {
+    "title": "Weekly groceries",
+    "description": "Review changes to the shared grocery list. Pantry presence does not confirm stock.",
+    "preview": "Preview grocery changes",
+    "apply": "Apply grocery changes",
+    "unknown": "Amount unspecified:",
+    "add": "Add",
+    "update": "Update",
+    "remove": "Remove",
+    "preserve": "Keep for review",
+    "pantry": "In pantry",
+    "exclude": "Leave off list",
+    "protected": "Edited, completed or removed groceries are not overwritten. Review their changed requirements manually.",
+    "unchanged": "No grocery changes needed.",
+    "error": "Could not reconcile groceries. Refresh the preview and try again.",
+    "success": "Grocery changes applied.",
+    "open": "Open groceries"
   }
 }
