@@ -14,6 +14,7 @@ import {
   recurringGroceries,
   stores,
   weeklyMenuItems,
+  weeklyGroceryContributions,
   weeklyProposals,
 } from "@norish/db/schema";
 
@@ -29,6 +30,7 @@ const MOVED_WHOLE = [
   recurringGroceries,
   plannedItems,
   weeklyMenuItems,
+  weeklyGroceryContributions,
 ] as const;
 
 /** One per household and food: where both hold one, the joined household's stays, as its members

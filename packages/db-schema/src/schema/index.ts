@@ -20,6 +20,7 @@ export * from "./household-users";
 export * from "./planned-items";
 export * from "./weekly-menu";
 export * from "./weekly-proposals";
+export * from "./weekly-groceries";
 export * from "./categories";
 export * from "./recipe-categories";
 export * from "./groceries";
