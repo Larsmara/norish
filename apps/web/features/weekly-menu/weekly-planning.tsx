@@ -6,10 +6,9 @@ import { useReaderToday } from "@/components/reader-today";
 import ConfirmModal from "@/components/shared/confirm-modal";
 import FallbackImage from "@/components/shared/fallback-image";
 import { Button, Card } from "@heroui/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 
-import { useTRPC } from "@norish/shared-react/trpc";
+import { useWeeklyProposal } from "@norish/shared-react/weekly-menu";
 import { parseDateKey } from "@norish/shared/lib/helpers";
 
 import RecipePicker from "./recipe-picker";
@@ -24,25 +23,7 @@ export default function WeeklyPlanning() {
   const [weekStart, setWeekStart] = useState(currentWeek);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmationVersion, setConfirmationVersion] = useState<number | null>(null);
-  const trpc = useTRPC();
-  const client = useQueryClient();
-  const queryKey = trpc.weeklyProposals.get.queryKey({ weekStart });
-  const query = useQuery(
-    trpc.weeklyProposals.get.queryOptions({ weekStart }, { refetchInterval: 10000 })
-  );
-  const refresh = () => client.invalidateQueries({ queryKey });
-  const create = useMutation(trpc.weeklyProposals.create.mutationOptions({ onSettled: refresh }));
-  const edit = useMutation(trpc.weeklyProposals.edit.mutationOptions({ onSettled: refresh }));
-  const accept = useMutation(
-    trpc.weeklyProposals.accept.mutationOptions({
-      onSettled: async () => {
-        await Promise.all([
-          refresh(),
-          client.invalidateQueries({ queryKey: trpc.weeklyMenu.list.queryKey({ weekStart }) }),
-        ]);
-      },
-    })
-  );
+  const { query, create, edit, accept } = useWeeklyProposal(weekStart);
   const proposal = query.data;
   const items = proposal?.items ?? [];
   const selected = items.filter((item) => item.selected).length;
@@ -65,11 +46,13 @@ export default function WeeklyPlanning() {
     if (busy || accepted || query.isError || query.isLoading) return;
     if (!proposal) {
       create.mutate({ weekStart, recipeIds: [recipeId] });
+
       return;
     }
     edit.mutate({ weekStart, version: proposal.version, edit: { kind: "add", recipeId } });
   };
   type Item = (typeof items)[number];
+
   function update(item: Item, patch: Partial<Pick<Item, "selected" | "saveRecipe" | "targetServings">>) {
     if (!proposal || busy || accepted) return;
     edit.mutate({
