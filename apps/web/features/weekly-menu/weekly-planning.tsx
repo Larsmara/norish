@@ -12,6 +12,7 @@ import { useWeeklyProposal } from "@norish/shared-react/weekly-menu";
 import { parseDateKey } from "@norish/shared/lib/helpers";
 
 import RecipePicker from "./recipe-picker";
+import WeeklyGroceries from "./weekly-groceries";
 import { isoWeekNumber, shiftWeek, weekEnd, weekStartOf } from "./week";
 
 export default function WeeklyPlanning() {
@@ -150,6 +151,7 @@ export default function WeeklyPlanning() {
               )}
             </Card>
 
+            {accepted && <WeeklyGroceries key={weekStart} weekStart={weekStart} />}
             {items.length === 0 && <p className="text-muted">{t("planning.empty")}</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {items.map((item) => (
