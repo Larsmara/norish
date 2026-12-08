@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UnitsMap } from "@norish/config/zod/server-config";
 import defaultUnits from "@norish/config/units.default.json";
+import { weeklyGroceryIds } from "@norish/db/repositories/weekly-groceries";
 import { trpcLogger } from "@norish/shared-server/logger";
 
 import {
@@ -35,7 +36,6 @@ import {
   updateGroceries,
 } from "../mocks/db";
 import { TX } from "../mocks/drizzle";
-import { weeklyGroceryIds } from "@norish/db/repositories/weekly-groceries";
 import { resolveGroceryNames } from "../mocks/ingredient-groceries";
 import { groceries } from "../mocks/realtime/groceries";
 import { stores } from "../mocks/realtime/stores";
@@ -152,7 +152,7 @@ describe("groceries openapi procedures", () => {
     const caller = openApiGroceriesRouter.createCaller(createMockCallerContext(ctx));
     await caller.createGrocery({ name: "Milk", amount: 1, unit: "pcs", isDone: false });
 
-    expect(weeklyGroceryIds).toHaveBeenCalledWith(TX, mockHousehold.id);
+    expect(weeklyGroceryIds).toHaveBeenCalledWith(mockHousehold.id, TX);
     expect(createGroceries).toHaveBeenCalled();
     expect(updateGroceries).not.toHaveBeenCalled();
   });
