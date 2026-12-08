@@ -52,6 +52,7 @@ function tableColumns() {
     weekStart: weeklyMenuItems.weekStart,
     recipeId: weeklyMenuItems.recipeId,
     addedBy: weeklyMenuItems.addedBy,
+    targetServings: weeklyMenuItems.targetServings,
     cookedOn: weeklyMenuItems.cookedOn,
     cookedPlannedItemId: weeklyMenuItems.cookedPlannedItemId,
     createdAt: weeklyMenuItems.createdAt,
@@ -67,6 +68,7 @@ export async function addWeeklyMenuItem(input: {
   weekStart: string;
   recipeId: string;
   addedBy: string;
+  targetServings?: number;
 }): Promise<Row> {
   await db
     .insert(weeklyMenuItems)
@@ -89,6 +91,25 @@ export async function addWeeklyMenuItem(input: {
   if (!row) throw new Error("Failed to add weekly menu item");
 
   return row;
+}
+
+/** Changes the planned portion count without changing the recipe or the cooked record. */
+export async function updateWeeklyMenuServings(
+  householdId: string,
+  id: string,
+  targetServings: number
+): Promise<Row | null> {
+  const [row] = await db
+    .update(weeklyMenuItems)
+    .set({
+      targetServings,
+      updatedAt: new Date(),
+      version: sql`${weeklyMenuItems.version} + 1`,
+    })
+    .where(and(eq(weeklyMenuItems.householdId, householdId), eq(weeklyMenuItems.id, id)))
+    .returning();
+
+  return row ?? null;
 }
 
 /** Removes the row; a calendar entry already made by "Mark as cooked" stays (it happened). */

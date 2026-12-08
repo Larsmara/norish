@@ -76,7 +76,7 @@ describe("weekly menu migrations", () => {
     ).entries.length;
 
     expect(await count(pool, "__drizzle_migrations")).toBe(upstreamEntries);
-    expect(await count(pool, DOWNSTREAM_TABLE)).toBe(1);
+    expect(await count(pool, DOWNSTREAM_TABLE)).toBe(2);
     expect(
       (await pool.query("SELECT to_regclass('public.weekly_menu_items') AS t")).rows[0].t
     ).toBe("weekly_menu_items");
@@ -102,7 +102,7 @@ describe("weekly menu migrations", () => {
     expect((await pool.query("SELECT to_regclass('public.households') AS t")).rows[0].t).toBe(
       "households"
     );
-    expect(await count(pool, DOWNSTREAM_TABLE)).toBe(1);
+    expect(await count(pool, DOWNSTREAM_TABLE)).toBe(2);
   });
 
   it("v0.28 install (upstream fully applied, with data): downstream applies alone and leaves upstream's journal untouched", async () => {
@@ -117,7 +117,7 @@ describe("weekly menu migrations", () => {
     await applyDownstream(db);
 
     expect(await count(pool, "__drizzle_migrations")).toBe(upstreamBefore);
-    expect(await count(pool, DOWNSTREAM_TABLE)).toBe(1);
+    expect(await count(pool, DOWNSTREAM_TABLE)).toBe(2);
     expect((await pool.query(`SELECT name FROM "user" WHERE id='u1'`)).rows).toEqual([
       { name: "Ada" },
     ]);
