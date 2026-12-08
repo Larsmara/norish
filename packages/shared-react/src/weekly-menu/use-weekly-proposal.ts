@@ -25,6 +25,6 @@ export function useWeeklyProposal(weekStart: string) {
       },
     })
   );
- 
+
   return { query, create, edit, accept };
 }

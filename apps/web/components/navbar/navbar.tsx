@@ -81,7 +81,11 @@ export const Navbar = () => {
                 </li>
               ))}
               <li>
-                <NavTabLink className={`hover:text-accent rounded-md px-3 py-1.5 font-medium transition-colors ${pathname === "/weekly-planning" ? "text-accent font-semibold" : "text-foreground/80"}`} href="/weekly-planning" pathname={pathname}>
+                <NavTabLink
+                  className={`hover:text-accent rounded-md px-3 py-1.5 font-medium transition-colors ${pathname === "/weekly-planning" ? "text-accent font-semibold" : "text-foreground/80"}`}
+                  href="/weekly-planning"
+                  pathname={pathname}
+                >
                   {planningT("title")}
                 </NavTabLink>
               </li>

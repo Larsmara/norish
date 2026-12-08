@@ -15,7 +15,10 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
 
   await expect(dinnerCard.getByText("2 servings")).toBeVisible();
   await dinnerCard.getByRole("button", { name: "Dinner", exact: true }).click();
-  await expect(dinnerCard.getByRole("button", { name: "Dinner", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dinnerCard.getByRole("button", { name: "Dinner", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
   await dinnerCard.getByRole("button", { name: "More servings" }).click();
   await expect(dinnerCard.getByText("3 servings")).toBeVisible();
 
@@ -24,7 +27,10 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
   const savedCard = page.getByTestId("proposal-card").filter({ hasText: saved });
 
   await savedCard.getByRole("button", { name: "Save recipe", exact: true }).click();
-  await expect(savedCard.getByRole("button", { name: "Save recipe", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(savedCard.getByRole("button", { name: "Save recipe", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
   await page.reload();
   await expect(dinnerCard.getByText("3 servings")).toBeVisible();
   await expect(page.getByText("1 dinners selected · 1 saved only")).toBeVisible();

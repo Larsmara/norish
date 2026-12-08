@@ -59,14 +59,9 @@ import type { RemovedShareLink } from "./share-link-helpers";
 import type { StepInsertWithImages } from "./steps";
 import {
   cookbookRecipes,
-  households,
   groceries,
+  households,
   householdShares,
-  savedCopies,
-  shareLinks,
-  weeklyMenuItems,
-  weeklyProposals,
-  weeklyProposalItems,
   measurementSystemEnum,
   plannedItems,
   recipeFavorites,
@@ -77,9 +72,14 @@ import {
   recipes,
   recipeTags,
   recipeVideos,
+  savedCopies,
+  shareLinks,
   stepImages,
   steps as stepsTable,
   tags,
+  weeklyMenuItems,
+  weeklyProposalItems,
+  weeklyProposals,
 } from "../schema";
 import {
   FullRecipeInsertSchema,
@@ -201,30 +201,46 @@ export async function deleteRecipesByIds(
       // Recheck provenance and usage after taking recipe locks. Any uncertainty keeps the recipe.
       const eligible: string[] = [];
       for (const id of locked) {
-        const [row] = await trx.select({ id: recipes.id }).from(recipes).where(and(
-          eq(recipes.id, id),
-          eq(recipes.householdId, proposalCleanup.householdId),
-          eq(recipes.version, 1),
-          exists(trx.select({ id: weeklyProposalItems.id }).from(weeklyProposalItems)
-            .innerJoin(weeklyProposals, eq(weeklyProposals.id, weeklyProposalItems.proposalId))
-            .where(and(eq(weeklyProposalItems.recipeId, id),
-              eq(weeklyProposals.id, proposalCleanup.proposalId),
-              eq(weeklyProposals.householdId, proposalCleanup.householdId),
-              eq(weeklyProposals.status, "accepted"),
-              eq(weeklyProposalItems.importedForProposal, true),
-              eq(weeklyProposalItems.selected, false),
-              eq(weeklyProposalItems.saveRecipe, false)))),
-          sql`not exists (select 1 from ${weeklyProposalItems} where ${weeklyProposalItems.recipeId} = ${id} and ${weeklyProposalItems.proposalId} <> ${proposalCleanup.proposalId})`,
-          sql`not exists (select 1 from ${weeklyMenuItems} where ${weeklyMenuItems.recipeId} = ${id})`,
-          sql`not exists (select 1 from ${plannedItems} where ${plannedItems.recipeId} = ${id})`,
-          sql`not exists (select 1 from ${recipeFavorites} where ${recipeFavorites.recipeId} = ${id})`,
-          sql`not exists (select 1 from ${recipeRatings} where ${recipeRatings.recipeId} = ${id})`,
-          sql`not exists (select 1 from ${cookbookRecipes} where ${cookbookRecipes.recipeId} = ${id})`,
-          sql`not exists (select 1 from ${shareLinks} where ${shareLinks.recipeId} = ${id})`,
-          sql`not exists (select 1 from ${savedCopies} where ${savedCopies.sourceRecipeId} = ${id} or ${savedCopies.recipeId} = ${id})`,
-          sql`not exists (select 1 from ${householdShares} where ${householdShares.sharingHouseholdId} = ${proposalCleanup.householdId} and ${householdShares.recipes})`,
-          sql`not exists (select 1 from ${groceries} join ${recipeIngredients} on ${groceries.recipeIngredientId} = ${recipeIngredients.id} where ${recipeIngredients.recipeId} = ${id})`
-        ));
+        const [row] = await trx
+          .select({ id: recipes.id })
+          .from(recipes)
+          .where(
+            and(
+              eq(recipes.id, id),
+              eq(recipes.householdId, proposalCleanup.householdId),
+              eq(recipes.version, 1),
+              exists(
+                trx
+                  .select({ id: weeklyProposalItems.id })
+                  .from(weeklyProposalItems)
+                  .innerJoin(
+                    weeklyProposals,
+                    eq(weeklyProposals.id, weeklyProposalItems.proposalId)
+                  )
+                  .where(
+                    and(
+                      eq(weeklyProposalItems.recipeId, id),
+                      eq(weeklyProposals.id, proposalCleanup.proposalId),
+                      eq(weeklyProposals.householdId, proposalCleanup.householdId),
+                      eq(weeklyProposals.status, "accepted"),
+                      eq(weeklyProposalItems.importedForProposal, true),
+                      eq(weeklyProposalItems.selected, false),
+                      eq(weeklyProposalItems.saveRecipe, false)
+                    )
+                  )
+              ),
+              sql`not exists (select 1 from ${weeklyProposalItems} where ${weeklyProposalItems.recipeId} = ${id} and ${weeklyProposalItems.proposalId} <> ${proposalCleanup.proposalId})`,
+              sql`not exists (select 1 from ${weeklyMenuItems} where ${weeklyMenuItems.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${plannedItems} where ${plannedItems.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${recipeFavorites} where ${recipeFavorites.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${recipeRatings} where ${recipeRatings.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${cookbookRecipes} where ${cookbookRecipes.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${shareLinks} where ${shareLinks.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${savedCopies} where ${savedCopies.sourceRecipeId} = ${id} or ${savedCopies.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${householdShares} where ${householdShares.sharingHouseholdId} = ${proposalCleanup.householdId} and ${householdShares.recipes})`,
+              sql`not exists (select 1 from ${groceries} join ${recipeIngredients} on ${groceries.recipeIngredientId} = ${recipeIngredients.id} where ${recipeIngredients.recipeId} = ${id})`
+            )
+          );
         if (row) eligible.push(id);
       }
       locked = eligible;
@@ -238,9 +254,13 @@ export async function deleteRecipesByIds(
             .from(plannedItems)
             .where(entries)
         : [];
-    const rows = locked.length > 0
-      ? await trx.delete(recipes).where(and(matching, inArray(recipes.id, locked))).returning({ id: recipes.id })
-      : [];
+    const rows =
+      locked.length > 0
+        ? await trx
+            .delete(recipes)
+            .where(and(matching, inArray(recipes.id, locked)))
+            .returning({ id: recipes.id })
+        : [];
 
     return {
       deleted: rows,
@@ -1165,8 +1185,11 @@ export async function createRecipeWithRefs(
 
   const result = await db.transaction(async (tx): Promise<CreateRecipeResult> => {
     if (proposalImport) {
-      await tx.select({ id: households.id }).from(households)
-        .where(eq(households.id, proposalImport.householdId)).for("no key update");
+      await tx
+        .select({ id: households.id })
+        .from(households)
+        .where(eq(households.id, proposalImport.householdId))
+        .for("no key update");
     }
     if (copy) {
       // Decided under the household's lock, so of two saves at once the second finds the first.
@@ -1218,17 +1241,29 @@ export async function createRecipeWithRefs(
     const recipeHouseholds = await lockRecipeHouseholdsTx(tx, { recipeIds: [rid] });
     let candidate = false;
     if (proposalImport && recipeHouseholds.get(rid) === proposalImport.householdId) {
-      const [proposal] = await tx.select({ id: weeklyProposals.id }).from(weeklyProposals)
-        .where(and(eq(weeklyProposals.id, proposalImport.proposalId),
-          eq(weeklyProposals.householdId, proposalImport.householdId),
-          eq(weeklyProposals.status, "proposed")));
+      const [proposal] = await tx
+        .select({ id: weeklyProposals.id })
+        .from(weeklyProposals)
+        .where(
+          and(
+            eq(weeklyProposals.id, proposalImport.proposalId),
+            eq(weeklyProposals.householdId, proposalImport.householdId),
+            eq(weeklyProposals.status, "proposed")
+          )
+        );
       if (proposal) {
         await tx.insert(weeklyProposalItems).values({
-          proposalId: proposal.id, recipeId: rid, importedForProposal: true,
+          proposalId: proposal.id,
+          recipeId: rid,
+          importedForProposal: true,
         });
-        await tx.update(weeklyProposals).set({
-          version: sql`${weeklyProposals.version} + 1`, updatedAt: new Date(),
-        }).where(eq(weeklyProposals.id, proposal.id));
+        await tx
+          .update(weeklyProposals)
+          .set({
+            version: sql`${weeklyProposals.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(weeklyProposals.id, proposal.id));
         candidate = true;
       }
     }

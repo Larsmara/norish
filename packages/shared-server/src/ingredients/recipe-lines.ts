@@ -158,7 +158,12 @@ export function createResolvedRecipe(
   userId: string,
   payload: FullRecipeInsertDTO,
   actor: LineActor,
-  options: { entryOptions?: EntryWriteOptions; copy?: RecipeCopy; originTag?: string; proposalImport?: { proposalId: string; householdId: string } } = {}
+  options: {
+    entryOptions?: EntryWriteOptions;
+    copy?: RecipeCopy;
+    originTag?: string;
+    proposalImport?: { proposalId: string; householdId: string };
+  } = {}
 ): Promise<CreateRecipeResult | null> {
   return writeResolved(
     async () => {

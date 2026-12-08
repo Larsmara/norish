@@ -24,7 +24,9 @@ export const weeklyProposals = pgTable(
       .notNull()
       .references(() => households.id, { onDelete: "cascade" }),
     weekStart: date("week_start").notNull(),
-    status: text("status", { enum: ["proposed", "accepted"] }).notNull().default("proposed"),
+    status: text("status", { enum: ["proposed", "accepted"] })
+      .notNull()
+      .default("proposed"),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     acceptedBy: text("accepted_by").references(() => users.id, { onDelete: "set null" }),
     ...mutableRowColumns,

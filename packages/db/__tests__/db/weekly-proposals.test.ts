@@ -14,7 +14,12 @@ import {
 } from "@norish/db/repositories/weekly-proposals";
 import { recipeFavorites, recipes, weeklyProposalItems } from "@norish/db/schema";
 
-import { createTestRecipe, createTestUser, getTestDb, testHouseholdOf } from "../helpers/db-test-helpers";
+import {
+  createTestRecipe,
+  createTestUser,
+  getTestDb,
+  testHouseholdOf,
+} from "../helpers/db-test-helpers";
 import { RepositoryTestBase } from "../helpers/repository-test-base";
 
 const testBase = new RepositoryTestBase("weekly_proposals");
@@ -86,8 +91,9 @@ describe("weekly proposals", () => {
     expect(await listWeeklyMenu(householdId, weekStart)).toMatchObject([
       { recipeId, targetServings: 3 },
     ]);
-    expect(await getTestDb().select().from(recipes).where(eq(recipes.id, secondRecipeId)))
-      .toHaveLength(1);
+    expect(
+      await getTestDb().select().from(recipes).where(eq(recipes.id, secondRecipeId))
+    ).toHaveLength(1);
     expect(await accept(proposal.version)).toMatchObject({ status: "ok" });
     expect(await listWeeklyMenu(householdId, weekStart)).toHaveLength(1);
     expect(await create()).toMatchObject({ status: "conflict" });
@@ -117,12 +123,14 @@ describe("weekly proposals", () => {
 
     await selectRecipe(recipeId, true);
     expect(await accept(proposal.version)).toMatchObject({ status: "conflict" });
-    expect(await editWeeklyProposal({
-      householdId,
-      weekStart,
-      version: proposal.version,
-      edit: { kind: "remove", itemId: proposal.items[0]!.id },
-    })).toMatchObject({ status: "conflict" });
+    expect(
+      await editWeeklyProposal({
+        householdId,
+        weekStart,
+        version: proposal.version,
+        edit: { kind: "remove", itemId: proposal.items[0]!.id },
+      })
+    ).toMatchObject({ status: "conflict" });
     expect(await listWeeklyMenu(householdId, weekStart)).toEqual([]);
   });
 
@@ -131,18 +139,22 @@ describe("weekly proposals", () => {
     const proposal = (await read())!;
 
     expect(await getWeeklyProposal(otherHouseholdId, weekStart)).toBeNull();
-    expect(await acceptWeeklyProposal({
-      householdId: otherHouseholdId,
-      weekStart,
-      version: proposal.version,
-      userId: otherUserId,
-    })).toMatchObject({ status: "notFound" });
-    expect(await editWeeklyProposal({
-      householdId: otherHouseholdId,
-      weekStart,
-      version: proposal.version,
-      edit: { kind: "remove", itemId: proposal.items[0]!.id },
-    })).toMatchObject({ status: "notFound" });
+    expect(
+      await acceptWeeklyProposal({
+        householdId: otherHouseholdId,
+        weekStart,
+        version: proposal.version,
+        userId: otherUserId,
+      })
+    ).toMatchObject({ status: "notFound" });
+    expect(
+      await editWeeklyProposal({
+        householdId: otherHouseholdId,
+        weekStart,
+        version: proposal.version,
+        edit: { kind: "remove", itemId: proposal.items[0]!.id },
+      })
+    ).toMatchObject({ status: "notFound" });
   });
 
   it("preserves proposal history if the referenced recipe is deleted", async () => {
@@ -185,11 +197,13 @@ describe("proposal import provenance and cleanup", () => {
     const id = await importCandidate(proposal.id);
     await importCandidate(proposal.id, recipeId);
     await importCandidate(proposal.id, id);
-    const items = await getTestDb().select().from(weeklyProposalItems)
+    const items = await getTestDb()
+      .select()
+      .from(weeklyProposalItems)
       .where(eq(weeklyProposalItems.proposalId, proposal.id));
     expect(items).toHaveLength(2);
-    expect(items.find(item => item.recipeId === id)?.importedForProposal).toBe(true);
-    expect(items.find(item => item.recipeId === recipeId)?.importedForProposal).toBe(false);
+    expect(items.find((item) => item.recipeId === id)?.importedForProposal).toBe(true);
+    expect(items.find((item) => item.recipeId === recipeId)?.importedForProposal).toBe(false);
     expect(await recipeEntryNames("tag", id)).toEqual(["AI imported", "Weekly candidate"]);
     expect((await read())?.version).toBe(proposal.version + 1);
     await accept((await read())!.version);
@@ -216,14 +230,16 @@ describe("proposal import provenance and cleanup", () => {
     const ids = await clearAcceptedCandidateTags(householdId, proposal.id);
     expect(ids).toHaveLength(6);
     const result = await deleteRecipesByIds(
-      [...ids, recipeId].map(id => ({ id, version: 1 })),
+      [...ids, recipeId].map((id) => ({ id, version: 1 })),
       { householdId, proposalId: proposal.id }
     );
     expect(result.deletedIds).toEqual([rejected]);
-    expect(result.staleIds.sort()).toEqual([recipeId, selected, saved, edited, favorite, planned].sort());
+    expect(result.staleIds.sort()).toEqual(
+      [recipeId, selected, saved, edited, favorite, planned].sort()
+    );
     expect(await recipeEntryNames("tag", selected)).toEqual(["AI imported"]);
     expect((await read())?.status).toBe("accepted");
     expect((await read())?.items).toHaveLength(7);
-    expect((await read())?.items.some(item => item.recipeId === null)).toBe(true);
+    expect((await read())?.items.some((item) => item.recipeId === null)).toBe(true);
   });
 });

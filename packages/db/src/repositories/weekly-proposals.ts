@@ -2,8 +2,14 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { DbTransaction } from "@norish/db/drizzle";
 import { db } from "@norish/db/drizzle";
-import { recipes, recipeTags, tags, weeklyMenuItems, weeklyProposalItems, weeklyProposals } from "@norish/db/schema";
-
+import {
+  recipes,
+  recipeTags,
+  tags,
+  weeklyMenuItems,
+  weeklyProposalItems,
+  weeklyProposals,
+} from "@norish/db/schema";
 import { entryFold } from "@norish/shared/lib/fold-name";
 
 import { lockHousehold } from "./planned-items";
@@ -13,8 +19,7 @@ import { buildPolicyCondition } from "./recipes";
 type Proposal = typeof weeklyProposals.$inferSelect;
 
 export type ProposalOutcome =
-  | { status: "notFound" | "conflict" | "unavailable" }
-  | { status: "ok"; proposal: Proposal };
+  { status: "notFound" | "conflict" | "unavailable" } | { status: "ok"; proposal: Proposal };
 
 const scope = (householdId: string, weekStart: string) =>
   and(eq(weeklyProposals.householdId, householdId), eq(weeklyProposals.weekStart, weekStart));
@@ -127,8 +132,7 @@ export async function editWeeklyProposal(input: {
     const edit = input.edit;
 
     if (edit.kind === "add") {
-      if (!(await usable(tx, input.householdId, [edit.recipeId])))
-        return { status: "unavailable" };
+      if (!(await usable(tx, input.householdId, [edit.recipeId]))) return { status: "unavailable" };
       await tx
         .insert(weeklyProposalItems)
         .values({ proposalId: proposal.id, recipeId: edit.recipeId })
@@ -152,8 +156,10 @@ export async function editWeeklyProposal(input: {
           await tx.delete(weeklyProposalItems).where(condition);
         }
       } else {
-        if ((edit.selected || edit.saveRecipe) &&
-          (!item.recipeId || !(await usable(tx, input.householdId, [item.recipeId]))))
+        if (
+          (edit.selected || edit.saveRecipe) &&
+          (!item.recipeId || !(await usable(tx, input.householdId, [item.recipeId])))
+        )
           return { status: "unavailable" };
         await tx
           .update(weeklyProposalItems)
@@ -231,17 +237,34 @@ export async function acceptWeeklyProposal(input: {
 export async function clearAcceptedCandidateTags(householdId: string, proposalId: string) {
   return db.transaction(async (tx) => {
     await lockHousehold(tx, householdId);
-    const candidates = await tx.select({ id: recipes.id }).from(weeklyProposalItems)
+    const candidates = await tx
+      .select({ id: recipes.id })
+      .from(weeklyProposalItems)
       .innerJoin(weeklyProposals, eq(weeklyProposals.id, weeklyProposalItems.proposalId))
       .innerJoin(recipes, eq(recipes.id, weeklyProposalItems.recipeId))
-      .where(and(eq(weeklyProposals.id, proposalId), eq(weeklyProposals.householdId, householdId),
-        eq(weeklyProposals.status, "accepted"), eq(weeklyProposalItems.importedForProposal, true),
-        eq(recipes.householdId, householdId)));
-    const ids = candidates.map(row => row.id);
+      .where(
+        and(
+          eq(weeklyProposals.id, proposalId),
+          eq(weeklyProposals.householdId, householdId),
+          eq(weeklyProposals.status, "accepted"),
+          eq(weeklyProposalItems.importedForProposal, true),
+          eq(recipes.householdId, householdId)
+        )
+      );
+    const ids = candidates.map((row) => row.id);
     if (!ids.length) return [];
-    await tx.delete(recipeTags).where(and(inArray(recipeTags.recipeId, ids),
-      inArray(recipeTags.tagId, tx.select({ id: tags.id }).from(tags)
-        .where(eq(tags.nameFold, entryFold("Weekly candidate"))))));
+    await tx.delete(recipeTags).where(
+      and(
+        inArray(recipeTags.recipeId, ids),
+        inArray(
+          recipeTags.tagId,
+          tx
+            .select({ id: tags.id })
+            .from(tags)
+            .where(eq(tags.nameFold, entryFold("Weekly candidate")))
+        )
+      )
+    );
     return ids;
   });
 }

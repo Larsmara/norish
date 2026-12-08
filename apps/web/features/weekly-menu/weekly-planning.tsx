@@ -53,7 +53,10 @@ export default function WeeklyPlanning() {
   };
   type Item = (typeof items)[number];
 
-  function update(item: Item, patch: Partial<Pick<Item, "selected" | "saveRecipe" | "targetServings">>) {
+  function update(
+    item: Item,
+    patch: Partial<Pick<Item, "selected" | "saveRecipe" | "targetServings">>
+  ) {
     if (!proposal || busy || accepted) return;
     edit.mutate({
       weekStart,
@@ -82,74 +85,189 @@ export default function WeeklyPlanning() {
           </p>
         </div>
         <div className="flex gap-1">
-          <Button aria-label={t("previousWeek")} isDisabled={busy} variant="tertiary" onPress={() => navigate(shiftWeek(weekStart, -1))}>‹</Button>
-          <Button isDisabled={busy || weekStart === currentWeek} variant="tertiary" onPress={() => navigate(currentWeek)}>{t("currentWeek")}</Button>
-          <Button aria-label={t("nextWeek")} isDisabled={busy} variant="tertiary" onPress={() => navigate(shiftWeek(weekStart, 1))}>›</Button>
+          <Button
+            aria-label={t("previousWeek")}
+            isDisabled={busy}
+            variant="tertiary"
+            onPress={() => navigate(shiftWeek(weekStart, -1))}
+          >
+            ‹
+          </Button>
+          <Button
+            isDisabled={busy || weekStart === currentWeek}
+            variant="tertiary"
+            onPress={() => navigate(currentWeek)}
+          >
+            {t("currentWeek")}
+          </Button>
+          <Button
+            aria-label={t("nextWeek")}
+            isDisabled={busy}
+            variant="tertiary"
+            onPress={() => navigate(shiftWeek(weekStart, 1))}
+          >
+            ›
+          </Button>
         </div>
       </header>
 
-      {accept.data?.cleanupFailed && <p role="alert" className="text-danger">{t("planning.cleanupFailed")}</p>}
-      {failed && <p role="alert" className="text-danger">{t("planning.error")}</p>}
+      {accept.data?.cleanupFailed && (
+        <p role="alert" className="text-danger">
+          {t("planning.cleanupFailed")}
+        </p>
+      )}
+      {failed && (
+        <p role="alert" className="text-danger">
+          {t("planning.error")}
+        </p>
+      )}
       {query.isLoading ? (
-        <p role="status" className="text-muted">{t("planning.loading")}</p>
-      ) : !query.isError && (
-        <>
-          <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <p className="font-semibold">{accepted ? t("planning.accepted") : t("planning.review")}</p>
-              <p className="text-muted text-sm">{t("planning.counts", { selected, saved })}</p>
-            </div>
-            {!accepted && (
-              <div className="flex flex-wrap gap-2">
-                <Button isDisabled={busy} variant="secondary" onPress={() => setPickerOpen(true)}>{t("addRecipe")}</Button>
-                <Button isDisabled={busy || !proposal || items.length === 0} onPress={() => setConfirmationVersion(proposal?.version ?? null)}>{t("planning.accept")}</Button>
+        <p role="status" className="text-muted">
+          {t("planning.loading")}
+        </p>
+      ) : (
+        !query.isError && (
+          <>
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div>
+                <p className="font-semibold">
+                  {accepted ? t("planning.accepted") : t("planning.review")}
+                </p>
+                <p className="text-muted text-sm">{t("planning.counts", { selected, saved })}</p>
               </div>
-            )}
-          </Card>
+              {!accepted && (
+                <div className="flex flex-wrap gap-2">
+                  <Button isDisabled={busy} variant="secondary" onPress={() => setPickerOpen(true)}>
+                    {t("addRecipe")}
+                  </Button>
+                  <Button
+                    isDisabled={busy || !proposal || items.length === 0}
+                    onPress={() => setConfirmationVersion(proposal?.version ?? null)}
+                  >
+                    {t("planning.accept")}
+                  </Button>
+                </div>
+              )}
+            </Card>
 
-          {items.length === 0 && <p className="text-muted">{t("planning.empty")}</p>}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {items.map((item) => (
-              <Card key={item.id} className={`overflow-hidden rounded-2xl p-0 ${item.selected ? "ring-2 ring-accent" : ""}`} data-testid="proposal-card">
-                {item.recipeId && (
-                  <Link href={`/recipes/${item.recipeId}`} className="block" aria-label={item.recipeName ?? t("planning.unavailable")}>
-                    {item.recipeImage ? (
-                      <FallbackImage alt={item.recipeName ?? ""} className="aspect-video w-full object-cover" src={item.recipeImage} variant="hero" />
-                    ) : <div className="bg-surface-secondary aspect-video" />}
-                  </Link>
-                )}
-                <Card.Content className="flex flex-col gap-3 p-4">
-                  <Card.Title>{item.recipeName ?? t("planning.unavailable")}</Card.Title>
-                  {item.planningNote && <p className="text-muted text-sm">{item.planningNote}</p>}
-                  <div className="flex flex-wrap gap-2">
-                    <Button aria-pressed={item.selected} isDisabled={busy || accepted || !item.recipeId} size="sm" variant={item.selected ? "primary" : "secondary"} onPress={() => update(item, { selected: !item.selected })}>{t("planning.dinner")}</Button>
-                    <Button aria-pressed={item.saveRecipe} isDisabled={busy || accepted || !item.recipeId} size="sm" variant={item.saveRecipe ? "primary" : "secondary"} onPress={() => update(item, { saveRecipe: !item.saveRecipe })}>{t("planning.save")}</Button>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <Button isIconOnly aria-label={recipeT("decreaseServings")} isDisabled={busy || accepted || !item.recipeId || item.targetServings <= 1} size="sm" variant="tertiary" onPress={() => update(item, { targetServings: item.targetServings - 1 })}>−</Button>
-                    <span>{recipeT("servingsCount", { count: item.targetServings })}</span>
-                    <Button isIconOnly aria-label={recipeT("increaseServings")} isDisabled={busy || accepted || !item.recipeId || item.targetServings >= 2147483647} size="sm" variant="tertiary" onPress={() => update(item, { targetServings: item.targetServings + 1 })}>+</Button>
-                  </div>
-                  {!accepted && <Button isDisabled={busy} size="sm" variant="tertiary" onPress={() => {
-                    if (proposal) edit.mutate({ weekStart, version: proposal.version, edit: { kind: "remove", itemId: item.id } });
-                  }}>{t("remove")}</Button>}
-                </Card.Content>
-              </Card>
-            ))}
-          </div>
-        </>
+            {items.length === 0 && <p className="text-muted">{t("planning.empty")}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {items.map((item) => (
+                <Card
+                  key={item.id}
+                  className={`overflow-hidden rounded-2xl p-0 ${item.selected ? "ring-accent ring-2" : ""}`}
+                  data-testid="proposal-card"
+                >
+                  {item.recipeId && (
+                    <Link
+                      href={`/recipes/${item.recipeId}`}
+                      className="block"
+                      aria-label={item.recipeName ?? t("planning.unavailable")}
+                    >
+                      {item.recipeImage ? (
+                        <FallbackImage
+                          alt={item.recipeName ?? ""}
+                          className="aspect-video w-full object-cover"
+                          src={item.recipeImage}
+                          variant="hero"
+                        />
+                      ) : (
+                        <div className="bg-surface-secondary aspect-video" />
+                      )}
+                    </Link>
+                  )}
+                  <Card.Content className="flex flex-col gap-3 p-4">
+                    <Card.Title>{item.recipeName ?? t("planning.unavailable")}</Card.Title>
+                    {item.planningNote && <p className="text-muted text-sm">{item.planningNote}</p>}
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        aria-pressed={item.selected}
+                        isDisabled={busy || accepted || !item.recipeId}
+                        size="sm"
+                        variant={item.selected ? "primary" : "secondary"}
+                        onPress={() => update(item, { selected: !item.selected })}
+                      >
+                        {t("planning.dinner")}
+                      </Button>
+                      <Button
+                        aria-pressed={item.saveRecipe}
+                        isDisabled={busy || accepted || !item.recipeId}
+                        size="sm"
+                        variant={item.saveRecipe ? "primary" : "secondary"}
+                        onPress={() => update(item, { saveRecipe: !item.saveRecipe })}
+                      >
+                        {t("planning.save")}
+                      </Button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <Button
+                        isIconOnly
+                        aria-label={recipeT("decreaseServings")}
+                        isDisabled={busy || accepted || !item.recipeId || item.targetServings <= 1}
+                        size="sm"
+                        variant="tertiary"
+                        onPress={() => update(item, { targetServings: item.targetServings - 1 })}
+                      >
+                        −
+                      </Button>
+                      <span>{recipeT("servingsCount", { count: item.targetServings })}</span>
+                      <Button
+                        isIconOnly
+                        aria-label={recipeT("increaseServings")}
+                        isDisabled={
+                          busy || accepted || !item.recipeId || item.targetServings >= 2147483647
+                        }
+                        size="sm"
+                        variant="tertiary"
+                        onPress={() => update(item, { targetServings: item.targetServings + 1 })}
+                      >
+                        +
+                      </Button>
+                    </div>
+                    {!accepted && (
+                      <Button
+                        isDisabled={busy}
+                        size="sm"
+                        variant="tertiary"
+                        onPress={() => {
+                          if (proposal)
+                            edit.mutate({
+                              weekStart,
+                              version: proposal.version,
+                              edit: { kind: "remove", itemId: item.id },
+                            });
+                        }}
+                      >
+                        {t("remove")}
+                      </Button>
+                    )}
+                  </Card.Content>
+                </Card>
+              ))}
+            </div>
+          </>
+        )
       )}
       <RecipePicker open={pickerOpen} taken={taken} onOpenChange={setPickerOpen} onPick={pick} />
       <ConfirmModal
         isOpen={confirmationVersion !== null}
-        onOpenChange={(open) => { if (!open) setConfirmationVersion(null); }}
+        onOpenChange={(open) => {
+          if (!open) setConfirmationVersion(null);
+        }}
         title={t("planning.accept")}
-        confirm={<Button isDisabled={busy || !proposal || accepted || confirmationVersion !== proposal.version} onPress={() => {
-          if (confirmationVersion !== null) {
-            accept.mutate({ weekStart, version: confirmationVersion });
-            setConfirmationVersion(null);
-          }
-        }}>{t("planning.accept")}</Button>}
+        confirm={
+          <Button
+            isDisabled={busy || !proposal || accepted || confirmationVersion !== proposal.version}
+            onPress={() => {
+              if (confirmationVersion !== null) {
+                accept.mutate({ weekStart, version: confirmationVersion });
+                setConfirmationVersion(null);
+              }
+            }}
+          >
+            {t("planning.accept")}
+          </Button>
+        }
       >
         <p>{t("planning.confirm", { selected, saved })}</p>
         {confirmationVersion !== proposal?.version && <p role="alert">{t("planning.error")}</p>}
