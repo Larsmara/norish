@@ -124,9 +124,9 @@ for (const view of ["everyone", "household"] as const) {
       const after = await carried(aiStack.baseURL, member.cookies, recipeId);
 
       expect(after.tags).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
-      expect((await ownTags(aiStack.baseURL, member.cookies)).sort((a, b) => a.localeCompare(b))).toEqual(
-        ["Manual", names.tag].sort((a, b) => a.localeCompare(b))
-      );
+      expect(
+        (await ownTags(aiStack.baseURL, member.cookies)).sort((a, b) => a.localeCompare(b))
+      ).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
       expect(after.foods[0]).not.toBe(before.foods[0]);
       await expect(
         queryTrpc(aiStack.baseURL, member.cookies, "ingredients.get", {
@@ -145,9 +145,9 @@ for (const view of ["everyone", "household"] as const) {
         await expect(admin.page.getByText("Recipe Not Found")).toHaveCount(0);
       }
       // The old household keeps its own Tag.
-      expect((await ownTags(aiStack.baseURL, admin.cookies)).sort((a, b) => a.localeCompare(b))).toEqual(
-        ["Manual", names.tag].sort((a, b) => a.localeCompare(b))
-      );
+      expect(
+        (await ownTags(aiStack.baseURL, admin.cookies)).sort((a, b) => a.localeCompare(b))
+      ).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
 
       // Joining back: the join card says the household of one is merged into the one joined.
       await expect(card(member.page, "Join household")).toContainText(
@@ -170,9 +170,9 @@ for (const view of ["everyone", "household"] as const) {
       // The Tag and the food of the same name join the household's: one of each, the recipe on them.
       const joined = await carried(aiStack.baseURL, member.cookies, recipeId);
 
-      expect((await ownTags(aiStack.baseURL, admin.cookies)).sort((a, b) => a.localeCompare(b))).toEqual(
-        ["Manual", names.tag].sort((a, b) => a.localeCompare(b))
-      );
+      expect(
+        (await ownTags(aiStack.baseURL, admin.cookies)).sort((a, b) => a.localeCompare(b))
+      ).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
       expect(joined.tags).toEqual(["Manual", names.tag].sort((a, b) => a.localeCompare(b)));
       expect(joined.foods[0]).toBe(before.foods[0]);
       expect(await readRecipe(aiStack.baseURL, admin.cookies, recipeId)).not.toBeNull();
