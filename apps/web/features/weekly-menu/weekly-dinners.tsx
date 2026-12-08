@@ -160,6 +160,7 @@ export default function WeeklyDinners() {
           </p>
         </div>
         <div className="flex items-center gap-1">
+          <Link href="/weekly-planning" className="text-accent px-2 text-sm font-medium">{t("planning.title")}</Link>
           <Button
             isIconOnly
             aria-label={t("previousWeek")}
