@@ -142,7 +142,14 @@ async function processImportJob(job: Job<RecipeImportJobData>): Promise<string> 
 
   await reportStep(job, "saving");
   // The Dish Colour is taken from the image the import just stored.
-  const created = await createImportedRecipe(recipeId, userId, householdId, parseResult.recipe);
+  const created = await createImportedRecipe(
+    recipeId,
+    userId,
+    householdId,
+    parseResult.recipe,
+    undefined,
+    job.data.origin === "ai" ? "AI imported" : job.data.origin === "manual" ? "Manual" : undefined
+  );
   const createdId = created?.recipeId;
 
   if (!createdId) {

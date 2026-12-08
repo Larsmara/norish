@@ -10,13 +10,14 @@ export async function createImportedRecipe(
   userId: string,
   householdId: string,
   payload: FullRecipeInsertDTO,
-  copy?: RecipeCopy
+  copy?: RecipeCopy,
+  originTag?: string
 ) {
   return createResolvedRecipe(
     recipeId,
     userId,
     await withDishColor(await matchImportedTags(householdId, payload)),
     { userId },
-    { copy }
+    { copy, originTag }
   );
 }

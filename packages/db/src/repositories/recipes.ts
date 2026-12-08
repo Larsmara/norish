@@ -96,6 +96,7 @@ import {
   writeRecipeLineFoodsTx,
 } from "./ingredients";
 import {
+  appendRecipeEntriesTx,
   lockEntryNamesTx,
   recipeCarriesFoldsSql,
   replaceRecipeEntriesByNameTx,
@@ -1042,13 +1043,20 @@ export type WithIngredientResolutions<T> = T & { ingredientResolutions: Ingredie
 function lockRecipeEntryFoldsTx(
   tx: DbTransaction,
   payload: { tags?: readonly { name: string }[]; categories?: readonly string[] },
-  entryOptions: EntryWriteOptions
+  entryOptions: EntryWriteOptions,
+  originTag?: string
 ) {
-  if (entryOptions.createEntries === false) return;
+  if (entryOptions.createEntries === false && !originTag) return;
 
   return lockEntryNamesTx(tx, {
-    tag: payload.tags?.map((tag) => tag.name),
-    category: payload.categories && categoryNamesToWrite(payload.categories, entryOptions),
+    tag: [
+      ...(entryOptions.createEntries === false ? [] : (payload.tags ?? []).map((tag) => tag.name)),
+      ...(originTag ? [originTag] : []),
+    ],
+    category:
+      entryOptions.createEntries !== false && payload.categories
+        ? categoryNamesToWrite(payload.categories, entryOptions)
+        : undefined,
   });
 }
 
@@ -1065,7 +1073,8 @@ export async function createRecipeWithRefs(
   userId: string,
   input: WithIngredientResolutions<FullRecipeInsertDTO>,
   entryOptions: EntryWriteOptions = {},
-  copy?: RecipeCopy
+  copy?: RecipeCopy,
+  originTag?: string
 ): Promise<CreateRecipeResult | null> {
   const resolutions = input.ingredientResolutions;
   const parsed = FullRecipeInsertSchema.safeParse(input);
@@ -1155,7 +1164,7 @@ export async function createRecipeWithRefs(
 
     if (copy?.savedFrom) await rememberRecipeCopyTx(tx, rid, copy.savedFrom);
     await lockRecipeHouseholdsTx(tx, { recipeIds: [rid] });
-    await lockRecipeEntryFoldsTx(tx, payload, entryOptions);
+    await lockRecipeEntryFoldsTx(tx, payload, entryOptions, originTag);
     if (payload.tags.length) {
       await replaceRecipeEntriesByNameTx(
         tx,
@@ -1165,6 +1174,8 @@ export async function createRecipeWithRefs(
         entryOptions
       );
     }
+
+    if (originTag) await appendRecipeEntriesTx(tx, "tag", rid, [originTag]);
 
     if (payload.cuisines.length) {
       await replaceRecipeEntryIdsTx(tx, "cuisine", rid, payload.cuisines);

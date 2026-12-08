@@ -281,7 +281,7 @@ async function applyRecipeCreate(
       ctx.user.id,
       await withDishColor(input),
       { userId: ctx.user.id },
-      { entryOptions }
+      { entryOptions, originTag: "Manual" }
     );
   }).catch((err: unknown) => {
     log.error({ err, userId: ctx.user.id, recipeId }, "Failed to create recipe");
@@ -487,7 +487,12 @@ export const importFromUrlProcedure = authedProcedure
       },
     },
   })
-  .input(RecipeImportInputSchema.extend({ forceAI: z.boolean().optional() }))
+  .input(
+    RecipeImportInputSchema.extend({
+      forceAI: z.boolean().optional(),
+      origin: z.enum(["ai", "manual"]).optional(),
+    })
+  )
   .output(RecipeImportResultSchema)
   .mutation(async ({ ctx, input }) => {
     const { url, forceAI } = input;
@@ -522,6 +527,7 @@ export const importFromUrlProcedure = authedProcedure
       userId: ctx.user.id,
       householdId: ctx.householdId,
       forceAI,
+      origin: input.origin ?? "manual",
     });
 
     // Already holding the recipe is an answer, not a failure: return the one
