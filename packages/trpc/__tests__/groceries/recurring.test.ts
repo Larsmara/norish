@@ -56,6 +56,9 @@ const storeProductsRepository = vi.hoisted(() => ({
 // Setup mocks
 vi.mock("@norish/db", () => import("../mocks/db"));
 vi.mock("@norish/db/drizzle", () => import("../mocks/drizzle"));
+vi.mock("@norish/db/repositories/weekly-groceries", () => ({
+  weeklyGroceryIds: vi.fn(async () => new Set<string>()),
+}));
 vi.mock("@norish/db/repositories/stores", () => storesRepository);
 vi.mock("@norish/db/repositories/store-products", () => storeProductsRepository);
 vi.mock("@norish/shared-server/realtime/stores", () => import("../mocks/realtime/stores"));

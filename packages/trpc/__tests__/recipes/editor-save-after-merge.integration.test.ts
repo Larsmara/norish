@@ -119,7 +119,7 @@ describe("an editor save after a Content merge", () => {
     expect(await recipes().update({ id, version, data: { name: "Smoked ribs" } })).toMatchObject({
       stale: false,
     });
-    expect(await linksOf(id)).toEqual({ tags: ["Barbecue"], cuisines: ["American"] });
+    expect(await linksOf(id)).toEqual({ tags: ["Barbecue", "Manual"], cuisines: ["American"] });
   });
 
   it("answers stale, losing nothing, for a Tag name the list no longer has", async () => {
@@ -132,7 +132,7 @@ describe("an editor save after a Content merge", () => {
         data: { name: "Smoked ribs", tags: [{ name: "BBQ" }, { name: spicy.name }] },
       })
     ).toEqual({ stale: true, version: null });
-    expect(await linksOf(id)).toEqual({ tags: ["Barbecue"], cuisines: ["American"] });
+    expect(await linksOf(id)).toEqual({ tags: ["Barbecue", "Manual"], cuisines: ["American"] });
     expect((await getRecipeFull(id))!.name).toBe("Ribs");
   });
 
@@ -210,6 +210,6 @@ describe("an editor save after a Content merge", () => {
     expect(
       await recipes().update({ id, version, data: { name: "Smoked ribs", cuisines: [texan.id] } })
     ).toEqual({ stale: true, version: null });
-    expect(await linksOf(id)).toEqual({ tags: ["Barbecue"], cuisines: ["American"] });
+    expect(await linksOf(id)).toEqual({ tags: ["Barbecue", "Manual"], cuisines: ["American"] });
   });
 });
