@@ -8,7 +8,12 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getRecipeFull, updateRecipeDishColor } from "@norish/db/repositories/recipes";
+import { recipeEntryNames } from "@norish/db/repositories/list-entries";
+import {
+  createRecipeWithRefs as createDirect,
+  getRecipeFull,
+  updateRecipeDishColor,
+} from "@norish/db/repositories/recipes";
 
 import { createTestUser } from "../helpers/db-test-helpers";
 import { createRecipeWithRefs, updateRecipeWithRefs } from "../helpers/recipe-writes";
@@ -84,5 +89,42 @@ describe("Dish Colour round-trip", () => {
     await updateRecipeDishColor(recipeId, "#663311");
 
     expect((await getRecipeFull(recipeId))?.dishColor).toBe("#663311");
+  });
+});
+
+describe("Recipe origin tags", () => {
+  it("adds a native origin tag without creating arbitrary editor tags", async () => {
+    const recipeId = crypto.randomUUID();
+
+    await createDirect(
+      recipeId,
+      userId,
+      { ...BASE_RECIPE, tags: [{ name: "Unregistered tag" }], ingredientResolutions: new Map() },
+      { createEntries: false },
+      undefined,
+      "Manual"
+    );
+
+    expect(await recipeEntryNames("tag", recipeId)).toEqual(["Manual"]);
+  });
+
+  it("does not change the origin when a create is replayed", async () => {
+    const recipeId = crypto.randomUUID();
+    const payload = { ...BASE_RECIPE, ingredientResolutions: new Map() };
+
+    await createDirect(recipeId, userId, payload, {}, undefined, "AI imported");
+    await createDirect(recipeId, userId, payload, {}, undefined, "Manual");
+
+    expect(await recipeEntryNames("tag", recipeId)).toEqual(["AI imported"]);
+  });
+
+  it("does not assign historical origin on reuse", async () => {
+    const recipeId = crypto.randomUUID();
+    const payload = { ...BASE_RECIPE, ingredientResolutions: new Map() };
+
+    await createDirect(recipeId, userId, payload);
+    await createDirect(recipeId, userId, payload, {}, undefined, "AI imported");
+
+    expect(await recipeEntryNames("tag", recipeId)).toEqual([]);
   });
 });
