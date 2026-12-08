@@ -216,9 +216,13 @@ async function tryStructuredParser(
 
     if (hasRecipeName(adapted)) {
       if (!adapted.images?.length) {
-        const { images } = await parseImages(extractImageCandidates(html, url), recipeId);
+        try {
+          const { images } = await parseImages(extractImageCandidates(html, url), recipeId);
 
-        adapted.images = images;
+          adapted.images = images;
+        } catch (error) {
+          log.warn({ err: error, recipeId }, "Optional recipe image recovery failed");
+        }
       }
 
       return {

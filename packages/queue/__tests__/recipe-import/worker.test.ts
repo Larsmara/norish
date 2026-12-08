@@ -24,6 +24,7 @@ import {
 import { ErrorWithDetail } from "@norish/shared/lib/error-extensions";
 
 const createRecipeWithRefs = vi.fn();
+const originOptions = vi.fn();
 const dashboardRecipe = vi.fn();
 const findRecipeIdByUrlForAccount = vi.fn();
 const getDecryptedTokensByUserId = vi.fn();
@@ -86,8 +87,12 @@ vi.mock("@norish/shared-server/ingredients/recipe-lines", () => ({
     ...payload,
     ingredientResolutions: new Map(),
   })),
-  createResolvedRecipe: vi.fn(async (id: string, userId: unknown, payload: object) =>
-    createRecipeWithRefs(id, userId, { ...payload, ingredientResolutions: new Map() })
+  createResolvedRecipe: vi.fn(
+    async (id: string, userId: unknown, payload: object, _actor: unknown, options: unknown) => {
+      originOptions(options);
+
+      return createRecipeWithRefs(id, userId, { ...payload, ingredientResolutions: new Map() });
+    }
   ),
 }));
 
@@ -148,6 +153,29 @@ describe("processImportJob", () => {
       "user-1",
       expect.objectContaining({ name: "Imported Stew", dishColor: "#7c4a1e" })
     );
+  });
+
+  it.each([
+    ["ai", false, "AI imported"],
+    ["manual", true, "Manual"],
+  ] as const)("uses import origin %s rather than parser AI usage", async (origin, usedAI, tag) => {
+    parseRecipeFromUrl.mockResolvedValue({ recipe: PARSED_RECIPE, usedAI });
+    const { processRecipeImportJob } = await import("../../src/recipe-import/worker");
+
+    await processRecipeImportJob({
+      id: "job-1",
+      attemptsMade: 0,
+      opts: {},
+      data: {
+        url: "https://example.com/stew",
+        recipeId: "recipe-77",
+        userId: "user-1",
+        householdId: "household-1",
+        origin,
+      },
+    } as unknown as Job<RecipeImportJobData>);
+
+    expect(originOptions).toHaveBeenLastCalledWith(expect.objectContaining({ originTag: tag }));
   });
 
   it("parses with the importing household's Categories", async () => {
