@@ -46,7 +46,7 @@ try {
   if (!householdId) throw new Error("Preview household missing");
   const recipeIds = [];
   for (const name of ["Lemon salmon with potatoes", "Chickpea curry", "Mushroom risotto", "Tomato and lentil soup", "Fish tacos", "Roasted vegetable pasta", "Sesame tofu bowls"]) {
-    recipeIds.push(await seedRecipe(userId, name, [], { servings: 4 }));
+    recipeIds.push(await seedRecipe(userId, name, ["onion", "salt", name.startsWith("Lemon") ? "salmon" : "rice"], { servings: 4, recipeIngredients: [{ ingredientName: "onion", ingredientId: null, amount: 2, unit: null, order: 0 }, { ingredientName: "salt", ingredientId: null, amount: null, unit: null, order: 1 }, { ingredientName: name.startsWith("Lemon") ? "salmon" : "rice", ingredientId: null, amount: 400, unit: "g", order: 2 }] }));
   }
   const now = new Date();
   now.setUTCDate(now.getUTCDate() - ((now.getUTCDay() + 6) % 7));

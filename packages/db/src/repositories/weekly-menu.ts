@@ -70,14 +70,16 @@ export async function addWeeklyMenuItem(input: {
   addedBy: string;
   targetServings?: number;
 }): Promise<Row> {
-  await db
+  return db.transaction(async (tx) => {
+  await lockHousehold(tx, input.householdId);
+  await tx
     .insert(weeklyMenuItems)
     .values(input)
     .onConflictDoNothing({
       target: [weeklyMenuItems.householdId, weeklyMenuItems.weekStart, weeklyMenuItems.recipeId],
     });
 
-  const [row] = await db
+  const [row] = await tx
     .select()
     .from(weeklyMenuItems)
     .where(
@@ -91,6 +93,7 @@ export async function addWeeklyMenuItem(input: {
   if (!row) throw new Error("Failed to add weekly menu item");
 
   return row;
+  });
 }
 
 /** Changes the planned portion count without changing the recipe or the cooked record. */
@@ -99,7 +102,9 @@ export async function updateWeeklyMenuServings(
   id: string,
   targetServings: number
 ): Promise<Row | null> {
-  const [row] = await db
+  return db.transaction(async (tx) => {
+  await lockHousehold(tx, householdId);
+  const [row] = await tx
     .update(weeklyMenuItems)
     .set({
       targetServings,
@@ -110,16 +115,20 @@ export async function updateWeeklyMenuServings(
     .returning();
 
   return row ?? null;
+  });
 }
 
 /** Removes the row; a calendar entry already made by "Mark as cooked" stays (it happened). */
 export async function removeWeeklyMenuItem(householdId: string, id: string): Promise<boolean> {
-  const rows = await db
+  return db.transaction(async (tx) => {
+  await lockHousehold(tx, householdId);
+  const rows = await tx
     .delete(weeklyMenuItems)
     .where(and(eq(weeklyMenuItems.householdId, householdId), eq(weeklyMenuItems.id, id)))
     .returning({ id: weeklyMenuItems.id });
 
   return rows.length > 0;
+  });
 }
 
 export type CookOutcome =

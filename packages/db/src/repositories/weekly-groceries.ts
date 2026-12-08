@@ -13,6 +13,7 @@ import { deleteGroceriesAt } from "./archived-groceries";
 import { createGroceries, lockGroceryList, updateGroceries } from "./groceries";
 import { lockHousehold } from "./planned-items";
 import { buildPolicyCondition } from "./recipes";
+import { findBestIngredientStorePreference } from "./stores";
 
 export type PreparedRequirement = WeeklyRequirement & {
   recipeIngredientId: string;
@@ -33,17 +34,20 @@ export async function readWeeklyGrocerySource(scope: WeekScope, tx: DbTransactio
     eq(weeklyMenuItems.householdId, scope.householdId),
     eq(weeklyMenuItems.weekStart, scope.weekStart)
   )).orderBy(asc(weeklyMenuItems.id));
-  let ids = [...new Set(menu.map(row => row.recipeId))];
+  const ids = [...new Set(menu.map(row => row.recipeId))];
   const policy = await buildPolicyCondition({ householdId: scope.householdId }, recipes.householdId, "use", tx);
   let recipeRows = ids.length ? await tx.select().from(recipes).where(and(inArray(recipes.id, ids), policy)).orderBy(asc(recipes.id)) : [];
   if (recipeRows.length !== ids.length) return null;
   let lines = ids.length ? await tx.select().from(recipeIngredients).where(inArray(recipeIngredients.recipeId, ids)).orderBy(asc(recipeIngredients.id)) : [];
-  const linked = linkedRecipeIds(lines.filter(line => recipeRows.some(recipe => recipe.id === line.recipeId && recipe.systemUsed === line.systemUsed)).map(line => line.name)).filter(id => !ids.includes(id));
+  const linked = linkedRecipeIds(recipeRows.flatMap(recipe => {
+    const own = lines.filter(line => line.recipeId === recipe.id);
+    const selected = own.filter(line => line.systemUsed === recipe.systemUsed);
+    return (selected.length ? selected : own.filter(line => line.systemUsed === own[0]?.systemUsed)).map(line => line.name);
+  })).filter(id => !ids.includes(id));
   if (linked.length) {
     const extra = await tx.select().from(recipes).where(and(inArray(recipes.id, linked), policy)).orderBy(asc(recipes.id));
     if (extra.length !== linked.length) return null;
     recipeRows = [...recipeRows, ...extra];
-    ids = [...ids, ...linked];
     lines = [...lines, ...await tx.select().from(recipeIngredients).where(inArray(recipeIngredients.recipeId, linked)).orderBy(asc(recipeIngredients.id))];
   }
   const foods = lines.length ? await tx.select({
@@ -66,6 +70,12 @@ const contributionScope = (scope: WeekScope) => and(
   eq(weeklyGroceryContributions.householdId, scope.householdId),
   eq(weeklyGroceryContributions.weekStart, scope.weekStart)
 );
+
+/** Ordinary recipe adds must not accumulate into a generated contribution. */
+export async function weeklyGroceryIds(householdId: string, tx: DbTransaction): Promise<Set<string>> {
+  const rows = await tx.select({ id: weeklyGroceryContributions.groceryId }).from(weeklyGroceryContributions).where(eq(weeklyGroceryContributions.householdId, householdId));
+  return new Set(rows.flatMap(row => row.id ? [row.id] : []));
+}
 
 export async function weeklyGroceryPlan(scope: WeekScope, desired: PreparedRequirement[], tx: DbTransaction) {
   const stored = await tx.select().from(weeklyGroceryContributions).where(contributionScope(scope)).orderBy(asc(weeklyGroceryContributions.key));
@@ -110,10 +120,11 @@ export async function applyWeeklyGroceryPlan(scope: WeekScope, userId: string, d
       const requirement = byKey.get(change.next.key)!;
       const id = skipped.has(requirement.key) && requirement.pantry ? null : crypto.randomUUID();
       pending.push({ requirement, id });
+      const store = id && requirement.ingredientId ? await findBestIngredientStorePreference(scope.householdId, { id: requirement.ingredientId, name: requirement.name }, tx) : null;
       if (id) additions.push({ id, groceries: {
         householdId: scope.householdId, userId, name: requirement.name, amount: requirement.amount, unit: requirement.unit,
         ingredientId: requirement.ingredientId, ingredientAliasId: requirement.ingredientAliasId,
-        recipeIngredientId: requirement.recipeIngredientId, recurringGroceryId: null, isDone: false, sortOrder: 0,
+        recipeIngredientId: requirement.recipeIngredientId, recurringGroceryId: null, isDone: false, sortOrder: 0, storeId: store?.preference.storeId ?? null,
       }});
     } else if (change.kind === "update") {
       const requirement = byKey.get(change.next.key)!;

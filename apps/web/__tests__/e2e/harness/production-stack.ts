@@ -79,8 +79,9 @@ let nextHostPort = 20_000 + Number(process.env.TEST_PARALLEL_INDEX ?? 0) * 1_000
  * The server and the embedded parser get one too, so stacks running side by
  * side, or beside a dev server, never share (or kill) each other's ports.
  */
-export async function freeHostPort(): Promise<number> {
+export async function freeHostPort(excluded?: number): Promise<number> {
   while (
+    nextHostPort === excluded ||
     !(await canListen(nextHostPort, "127.0.0.1")) ||
     !(await canListen(nextHostPort, "0.0.0.0"))
   )
@@ -224,9 +225,9 @@ export class ProductionStack {
       if (this.options.previewPort && !(await canListen(this.serverPort, "0.0.0.0"))) {
         throw new Error("Requested preview port is already in use");
       }
-      const valkeyHostPort = await freeHostPort();
+      const valkeyHostPort = await freeHostPort(this.serverPort);
 
-      this.parserPort = await freeHostPort();
+      this.parserPort = await freeHostPort(this.serverPort);
       const [postgresResult, valkeyResult] = await Promise.allSettled([
         new PostgreSqlContainer("postgres:17-alpine")
           .withDatabase(this.options.databaseName)
