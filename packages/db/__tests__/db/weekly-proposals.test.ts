@@ -70,6 +70,14 @@ async function selectRecipe(id: string, selected: boolean, saveRecipe = false) {
 }
 
 describe("weekly proposals", () => {
+  it("grants cleanup authority to only the first concurrent acceptance", async () => {
+    await create();
+    const version = (await read())!.version;
+    const results = await Promise.all([accept(version), accept(version)]);
+    expect(results.every(result => result.status === "ok")).toBe(true);
+    expect(results.filter(result => result.status === "ok" && result.newlyAccepted)).toHaveLength(1);
+    expect(await accept(version)).not.toHaveProperty("newlyAccepted");
+  });
   it("creates one proposal per week and deduplicates recipe IDs", async () => {
     const results = await Promise.all([create([recipeId, recipeId]), create([recipeId])]);
 

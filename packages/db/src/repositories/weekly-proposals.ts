@@ -19,7 +19,7 @@ import { buildPolicyCondition } from "./recipes";
 type Proposal = typeof weeklyProposals.$inferSelect;
 
 export type ProposalOutcome =
-  { status: "notFound" | "conflict" | "unavailable" } | { status: "ok"; proposal: Proposal };
+  { status: "notFound" | "conflict" | "unavailable" } | { status: "ok"; proposal: Proposal; newlyAccepted?: boolean };
 
 const scope = (householdId: string, weekStart: string) =>
   and(eq(weeklyProposals.householdId, householdId), eq(weeklyProposals.weekStart, weekStart));
@@ -229,7 +229,7 @@ export async function acceptWeeklyProposal(input: {
       .where(eq(weeklyProposals.id, proposal.id))
       .returning();
 
-    return { status: "ok", proposal: accepted! };
+    return { status: "ok", proposal: accepted!, newlyAccepted: true };
   });
 }
 

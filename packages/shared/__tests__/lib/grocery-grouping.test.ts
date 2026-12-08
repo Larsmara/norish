@@ -58,6 +58,14 @@ const shapeOf = (groups: ReturnType<typeof groupsOf>) =>
   }));
 
 describe("groupGroceriesByIngredient", () => {
+  it("does not turn unspecified recipe quantities into counts or add them to known quantities", () => {
+    const unknown = { ...grocery("salt"), recipeIngredientId: "line-a" };
+    const groups = groupsOf([unknown, { ...unknown, id: "second" }, grocery("salt", 2)]);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ hasUnknownAmount: true, totalAmount: 0 });
+    expect(groups[1]).toMatchObject({ hasUnknownAmount: false, totalAmount: 2 });
+    expect(new Set(groups.map(group => group.groupKey)).size).toBe(2);
+  });
   it("keeps a measured line and an unmeasured one of the same name apart", () => {
     const groups = groupsOf([grocery("heavy cream"), grocery("heavy cream", 300, "g")]);
 

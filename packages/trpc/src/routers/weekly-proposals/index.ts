@@ -99,9 +99,10 @@ export const weeklyProposalsRouter = router({
   accept: authedProcedure
     .input(z.object({ weekStart, version }))
     .mutation(async ({ ctx, input }) => {
-      const proposal = requireSuccess(
-        await acceptWeeklyProposal({ ...input, householdId: ctx.householdId, userId: ctx.user.id })
-      );
+      const outcome = await acceptWeeklyProposal({ ...input, householdId: ctx.householdId, userId: ctx.user.id });
+      const proposal = requireSuccess(outcome);
+      // A replay must never reconsider a candidate previously retained for safety.
+      if (outcome.status !== "ok" || !outcome.newlyAccepted) return { ...proposal, cleanupFailed: false };
       let cleanupFailed = false;
       try {
         const ids = await clearAcceptedCandidateTags(ctx.householdId, proposal.id);
