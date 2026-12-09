@@ -12,6 +12,23 @@ upstream `v0.28.0-beta`. It adds an optional weekly dinner planning mode on the 
 - Weekly dinner portions: new and existing weekly entries default to two target servings. Use the portion controls on a dinner card to change its target without editing the recipe yield. The weekly API returns both `targetServings` and the original `servings`; the native calendar remains unchanged. Weekly grocery aggregation is a separate feature.
 - Recipe origin: newly created editor recipes and normal URL imports receive the native `Manual` tag; explicitly identified AI URL imports receive `AI imported`. Existing and reused recipes are not relabelled. Origin tags are editable catalogue labels, not authorization or deletion evidence.
 - Image imports: decode HTML-escaped signed query separators and try source-page image candidates when the structured parser yields no stored image. Existing image security and size limits remain in force.
-- Releases: `v*-dinner.*` tags use full verification. Manual Downstream Release from `main` accepts an existing tag and defaults to full; uncheck Publish image for a verification-only run. Focused UI is opt-in and limited to the three existing weekly-menu UI components against immutable fully verified dinner.1 (run 47879154893); only exact reviewed release workflow/docs changes are also permitted. Any upstream, dependency, backend, migration, test or other change requires full verification. Refresh the pinned baseline and upstream-version guard explicitly after a fully verified upstream upgrade. Focused mode checks format/lint/types, weekly-menu unit tests and the weekly dinner browser spec; all modes build once, smoke-test the image, then optionally publish the tested image. Existing pnpm-store caching is reused. No automatic deployment.
 
-For a focused release, avoid launching a redundant automatic full run: create the tag at the intended `[skip ci]` candidate and confirm that no full tag run started before dispatching focused mode from `main`. If a full release is already running, use its result instead. Do not move published tags. To exercise the new workflow safely, dispatch an existing tag with **Publish image** unchecked. The existing full run remains valid for its exact source, but the new workflow is not runtime-proven until a verification-only run succeeds.
+## Downstream releases (owner-approved local execution, 2026-12-09)
+
+Run full verification, Docker build, migration/boot smoke tests and publication on the local development server. GHCR remains the registry; Komodo deploys digest-pinned images through reviewed infrastructure changes. Hosted workflows remain available as fallback, not required in addition. No new runner or authority is required.
+
+Create and push an immutable release tag on the reviewed source. Run from a clean checkout of that exact source tree with the installed Node/pnpm/uvx toolchain, Playwright host dependencies and existing owner Docker/GHCR access. Do not use a checkout with local production environment files. For future tags containing the script:
+
+```bash
+bash tooling/github/local-release.sh v0.28.0-beta-dinner.4
+```
+
+For dinner.3 only, source predates the script. Locally verified f6eb404 and merged 854c3ab have identical Git trees (a5d4141). Reuse is restricted to that exact tag, commit and tree, and still runs the full workspace build, Wrangler check and all image checks. From the clean original candidate checkout, fetch main and the tag:
+
+```bash
+git fetch origin main --tags
+git show origin/main:tooling/github/local-release.sh > /tmp/norish-local-release.sh
+bash /tmp/norish-local-release.sh v0.28.0-beta-dinner.3 reuse-dinner3
+```
+
+The script builds from tracked source, starts disposable isolated services, checks both migration journals before and after restart, and prompts before pushing the exact tested image. Existing registry authentication must be available to the owner Docker client; do not expose credentials. Never move published tags or overwrite existing image tags. Record digest and source SHA in the deployment PR. Full gates remain mandatory for subsequent releases; no generic skip option. A GitHub release record is not container publication.
