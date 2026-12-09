@@ -1,2 +1,22 @@
-# All files require review from the repository owner
-* @mikevanes
+# Owner review for governing and security-sensitive paths.
+# Ordinary changes remain subject to approved scope and verification.
+/.github/ @Larsmara
+/.agents/ @Larsmara
+/.claude/ @Larsmara
+AGENTS.md @Larsmara
+CLAUDE.md @Larsmara
+CODEOWNERS @Larsmara
+/docs/security/ @Larsmara
+/packages/auth/ @Larsmara
+/packages/trpc/src/context.ts @Larsmara
+/packages/trpc/src/middleware.ts @Larsmara
+/packages/trpc/src/routers/admin/ @Larsmara
+/packages/trpc/src/routers/permissions/ @Larsmara
+/packages/db-schema/src/schema/auth.ts @Larsmara
+/packages/db/src/schema/auth.ts @Larsmara
+/packages/shared-server/src/realtime/permissions.ts @Larsmara
+/apps/web/proxy.ts @Larsmara
+/apps/web/app/api/auth/ @Larsmara
+/docker/ @Larsmara
+/tooling/github/ @Larsmara
+/DOWNSTREAM.md @Larsmara
