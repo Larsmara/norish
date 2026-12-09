@@ -497,6 +497,8 @@ describe("recipes procedures", () => {
         }),
         { createEntries: false },
         // A recipe made by hand is no household's copy of another.
+        undefined,
+        "Manual",
         undefined
       );
     });

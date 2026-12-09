@@ -281,7 +281,7 @@ async function applyRecipeCreate(
       ctx.user.id,
       await withDishColor(input),
       { userId: ctx.user.id },
-      { entryOptions }
+      { entryOptions, originTag: "Manual" }
     );
   }).catch((err: unknown) => {
     log.error({ err, userId: ctx.user.id, recipeId }, "Failed to create recipe");
@@ -472,6 +472,69 @@ const deleteProcedure = authedProcedure
     return { deletedIds, staleIds };
   });
 
+/** Shared native URL enqueue path; proposal identity is assigned by the authenticated proposal router. */
+export async function enqueueRecipeUrl(
+  ctx: { user: { id: string }; householdId: string },
+  input: { url: string; forceAI?: boolean; origin?: "ai" | "manual"; proposalId?: string }
+) {
+  const { url, forceAI } = input;
+  const recipeId = randomUUID();
+
+  // A video recipe can only be extracted with AI, and the video pipeline
+  // downloads and may transcribe before extraction runs. Refuse before
+  // dispatching so a doomed import costs nothing and fails in the caller's
+  // hands rather than in a queued job the user watches time out.
+  if (isVideoUrl(url)) {
+    if (!(await checkAIEnabled())) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "Video imports use AI to extract the recipe, and AI features are not enabled. Enable AI in the admin settings.",
+      });
+    }
+
+    if (!(await isVideoParsingEnabled())) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "Video recipe parsing is not enabled. Enable it in the admin settings.",
+      });
+    }
+  }
+
+  // Add job to queue - returns conflict status if duplicate in queue
+  const queues = getQueues();
+  const result = await addImportJob(queues.recipeImport, {
+    url,
+    recipeId,
+    userId: ctx.user.id,
+    householdId: ctx.householdId,
+    forceAI,
+    origin: input.origin ?? "manual",
+    ...(input.proposalId ? { proposalId: input.proposalId } : {}),
+  });
+
+  // Already holding the recipe is an answer, not a failure: return the one
+  // the caller was reaching for, so it can be opened rather than reported.
+  if (result.status === "exists") {
+    return { recipeId: result.existingRecipeId, status: "exists" as const };
+  }
+
+  // An import already in flight has no recipe to offer yet, so this stays a
+  // conflict — there is nothing for the caller to open.
+  if (result.status === "duplicate") {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "An import of this recipe is already in flight",
+    });
+  }
+
+  return {
+    recipeId,
+    status: "queued" as const,
+    statusUrl: addBasePath(`/api/v1/recipes/import/status/${recipeId}`),
+  };
+}
+
 export const importFromUrlProcedure = authedProcedure
   .meta({
     openapi: {
@@ -487,64 +550,14 @@ export const importFromUrlProcedure = authedProcedure
       },
     },
   })
-  .input(RecipeImportInputSchema.extend({ forceAI: z.boolean().optional() }))
+  .input(
+    RecipeImportInputSchema.extend({
+      forceAI: z.boolean().optional(),
+      origin: z.enum(["ai", "manual"]).optional(),
+    })
+  )
   .output(RecipeImportResultSchema)
-  .mutation(async ({ ctx, input }) => {
-    const { url, forceAI } = input;
-    const recipeId = randomUUID();
-
-    // A video recipe can only be extracted with AI, and the video pipeline
-    // downloads and may transcribe before extraction runs. Refuse before
-    // dispatching so a doomed import costs nothing and fails in the caller's
-    // hands rather than in a queued job the user watches time out.
-    if (isVideoUrl(url)) {
-      if (!(await checkAIEnabled())) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message:
-            "Video imports use AI to extract the recipe, and AI features are not enabled. Enable AI in the admin settings.",
-        });
-      }
-
-      if (!(await isVideoParsingEnabled())) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Video recipe parsing is not enabled. Enable it in the admin settings.",
-        });
-      }
-    }
-
-    // Add job to queue - returns conflict status if duplicate in queue
-    const queues = getQueues();
-    const result = await addImportJob(queues.recipeImport, {
-      url,
-      recipeId,
-      userId: ctx.user.id,
-      householdId: ctx.householdId,
-      forceAI,
-    });
-
-    // Already holding the recipe is an answer, not a failure: return the one
-    // the caller was reaching for, so it can be opened rather than reported.
-    if (result.status === "exists") {
-      return { recipeId: result.existingRecipeId, status: "exists" as const };
-    }
-
-    // An import already in flight has no recipe to offer yet, so this stays a
-    // conflict — there is nothing for the caller to open.
-    if (result.status === "duplicate") {
-      throw new TRPCError({
-        code: "CONFLICT",
-        message: "An import of this recipe is already in flight",
-      });
-    }
-
-    return {
-      recipeId,
-      status: "queued" as const,
-      statusUrl: addBasePath(`/api/v1/recipes/import/status/${recipeId}`),
-    };
-  });
+  .mutation(({ ctx, input }) => enqueueRecipeUrl(ctx, input));
 
 export const importStatusProcedure = authedProcedure
   .meta({

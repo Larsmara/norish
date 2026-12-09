@@ -13,6 +13,7 @@ import { siteConfig } from "@norish/web/config/site";
 
 export const Navbar = () => {
   const t = useTranslations("navbar.nav");
+  const planningT = useTranslations("weeklyMenu.planning");
   const pathname = usePathname();
   const activeTab = navTabPosition(pathname);
   const { isVisible, onHoverStart, onHoverEnd } = useAutoHide({
@@ -79,6 +80,15 @@ export const Navbar = () => {
                   </NavTabLink>
                 </li>
               ))}
+              <li>
+                <NavTabLink
+                  className={`hover:text-accent rounded-md px-3 py-1.5 font-medium transition-colors ${pathname === "/weekly-planning" ? "text-accent font-semibold" : "text-foreground/80"}`}
+                  href="/weekly-planning"
+                  pathname={pathname}
+                >
+                  {planningT("title")}
+                </NavTabLink>
+              </li>
             </ul>
           </div>
 

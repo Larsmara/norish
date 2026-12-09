@@ -34,29 +34,42 @@ export default function RecipeTags({ tags, allergies = [] }: RecipeTagsProps) {
     if (!containerRef.current) return;
     const el = containerRef.current;
 
-    const update = () => setDragLimit(el.scrollWidth - el.offsetWidth);
+    const update = () => {
+      const limit = Math.max(0, el.scrollWidth - el.offsetWidth);
+
+      setDragLimit(limit);
+      if (limit === 0) x.jump(0);
+      else if (x.get() < -limit) x.jump(-limit);
+    };
 
     update();
 
-    window.addEventListener("resize", update);
+    const observer = new ResizeObserver(update);
 
-    return () => window.removeEventListener("resize", update);
-  }, [tags]);
+    observer.observe(el);
+    for (const child of el.children) observer.observe(child);
+
+    return () => observer.disconnect();
+  }, [tags, x]);
+
+  const canScroll = dragLimit > 0;
 
   return (
     <div
-      className="absolute inset-x-0 bottom-0 z-30 overflow-hidden p-2"
+      className={`absolute inset-x-0 bottom-0 z-30 overflow-hidden p-2 ${canScroll ? "" : "pointer-events-none"}`}
       role="presentation"
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
       // The card is a link: without this a mouse drag starts the browser's link drag instead.
       onMouseDown={(e) => e.preventDefault()}
-      onPointerDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        if (canScroll) e.stopPropagation();
+      }}
     >
       <motion.div
         ref={containerRef}
-        className="flex cursor-grab gap-2 active:cursor-grabbing"
-        drag="x"
+        className={`flex gap-2 ${canScroll ? "cursor-grab active:cursor-grabbing" : ""}`}
+        drag={canScroll ? "x" : false}
         dragConstraints={{ left: -dragLimit, right: 0 }}
         dragElastic={0.1}
         style={{ x }}

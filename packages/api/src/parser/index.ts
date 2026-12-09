@@ -6,6 +6,7 @@ import { isBotCheck, plainFetch, renderPage } from "@norish/api/parser/fetch";
 import { isParseComplete, isRecipe } from "@norish/api/parser/import-triage";
 import { extractRecipeNodesFromJsonLd } from "@norish/api/parser/jsonld";
 import { summarisePage } from "@norish/api/parser/page-summary";
+import { extractImageCandidates, parseImages } from "@norish/api/parser/parsers/images";
 import {
   adaptRecipeScrapersResponse,
   collectIngredientStrings,
@@ -214,6 +215,16 @@ async function tryStructuredParser(
     const adapted = await adaptRecipeScrapersResponse(response, recipeId, url, householdCategories);
 
     if (hasRecipeName(adapted)) {
+      if (!adapted.images?.length) {
+        try {
+          const { images } = await parseImages(extractImageCandidates(html, url), recipeId);
+
+          adapted.images = images;
+        } catch (error) {
+          log.warn({ err: error, recipeId }, "Optional recipe image recovery failed");
+        }
+      }
+
       return {
         recipe: withPageNotes(adapted, html),
         failure: null,

@@ -60,6 +60,8 @@ export interface GroceryGroup {
   /** The aisle its Store files the group's name under, or null: groups are per aisle per Store (ADR-0031). */
   aisleId: string | null;
   totalAmount: number;
+  /** An unspecified recipe quantity is not a numerical count. */
+  hasUnknownAmount?: boolean;
   displayUnit: string | null;
   sources: GroupedGrocerySource[];
   allDone: boolean;
@@ -119,7 +121,8 @@ export function groupGroceriesByIngredient(
       // Grams and gram are one measure, so they still group; grams and
       // nothing at all are not.
       const normalizedUnit = normalizeUnitForGrouping(grocery.unit, customUnits);
-      const key = `${aisleId ?? ""}|${normalizedName}|${normalizedUnit}`;
+      const unknown = grocery.recipeIngredientId != null && shownAmount(grocery) == null;
+      const key = `${aisleId ?? ""}|${normalizedName}|${normalizedUnit}${unknown ? "|unknown" : ""}`;
 
       if (!nameGroups.has(key)) {
         nameGroups.set(key, { aisleId, normalizedName, normalizedUnit, items: [] });
@@ -134,7 +137,13 @@ export function groupGroceriesByIngredient(
 
       // One unit, so one total; a line that states no amount stands for one of
       // whatever its group counts.
-      const totalAmount = sortedItems.reduce((sum, g) => sum + (shownAmount(g) ?? 1), 0);
+      const hasUnknownAmount = sortedItems.some(
+        (g) => g.recipeIngredientId != null && shownAmount(g) == null
+      );
+      const totalAmount = sortedItems.reduce(
+        (sum, g) => sum + (shownAmount(g) ?? (hasUnknownAmount ? 0 : 1)),
+        0
+      );
       const displayUnit = normalizedUnit || null;
 
       const sources: GroupedGrocerySource[] = sortedItems.map((grocery) => ({
@@ -153,7 +162,7 @@ export function groupGroceriesByIngredient(
       const allDone = sortedItems.every((g) => g.isDone);
       const anyDone = sortedItems.some((g) => g.isDone);
 
-      const groupKey = `${storeId ?? "unsorted"}|${aisleId ?? ""}|${normalizedName}|${normalizedUnit || "count"}`;
+      const groupKey = `${storeId ?? "unsorted"}|${aisleId ?? ""}|${normalizedName}|${normalizedUnit || "count"}${hasUnknownAmount ? "|unknown" : ""}`;
 
       groups.push({
         groupKey,
@@ -163,6 +172,7 @@ export function groupGroceriesByIngredient(
         storeId,
         aisleId,
         totalAmount,
+        hasUnknownAmount,
         displayUnit,
         sources,
         allDone,

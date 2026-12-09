@@ -1526,6 +1526,28 @@ describe("household moves", () => {
           { householdId: from, weekStart: "2026-12-07", recipeId: mine.id },
         ]);
 
+      const [hostProposal, joinerProposal, laterProposal] = await getTestDb()
+        .insert(schema.weeklyProposals)
+        .values([
+          { householdId: into, weekStart: "2026-12-07" },
+          { householdId: from, weekStart: "2026-12-07" },
+          { householdId: from, weekStart: "2026-12-14" },
+        ])
+        .returning();
+      await getTestDb()
+        .insert(schema.weeklyProposalItems)
+        .values([
+          { proposalId: hostProposal!.id, recipeId: theirs.id },
+          { proposalId: joinerProposal!.id, recipeId: mine.id },
+          { proposalId: laterProposal!.id, recipeId: mine.id },
+        ]);
+      await getTestDb()
+        .insert(schema.weeklyGroceryContributions)
+        .values([
+          { householdId: into, weekStart: "2026-12-07", key: theirs.id, name: "ui" },
+          { householdId: from, weekStart: "2026-12-07", key: mine.id, name: "ui" },
+        ]);
+
       const before = { into: await countsIn(into), from: await countsIn(from) };
 
       // A new household table fails here until the join says what happens to its rows.
@@ -1548,7 +1570,9 @@ describe("household moves", () => {
         "recurringGroceries",
         "stores",
         "tags",
+        "weeklyGroceryContributions",
         "weeklyMenuItems",
+        "weeklyProposals",
       ]);
 
       // The fixture holds a row of the joiner's in every household table.
@@ -1568,6 +1592,7 @@ describe("household moves", () => {
         categories: 1,
         ingredients: 1,
         ingredientAliases: 1,
+        weeklyProposals: 1,
       };
 
       for (const { name } of householdTables) {
@@ -1577,6 +1602,24 @@ describe("household moves", () => {
           before.into[name]! + before.from[name]! - (dropped[name] ?? 0),
         ]);
       }
+      expect(
+        await getTestDb()
+          .select({ id: schema.weeklyProposals.id })
+          .from(schema.weeklyProposals)
+          .where(eq(schema.weeklyProposals.householdId, into))
+      ).toEqual(expect.arrayContaining([{ id: hostProposal!.id }, { id: laterProposal!.id }]));
+      expect(
+        await getTestDb()
+          .select()
+          .from(schema.weeklyProposalItems)
+          .where(eq(schema.weeklyProposalItems.proposalId, joinerProposal!.id))
+      ).toEqual([]);
+      expect(
+        await getTestDb()
+          .select({ recipeId: schema.weeklyProposalItems.recipeId })
+          .from(schema.weeklyProposalItems)
+          .where(eq(schema.weeklyProposalItems.proposalId, laterProposal!.id))
+      ).toEqual([{ recipeId: mine.id }]);
       expect(await testLineAliasIds((await getRecipeIngredientRows(mine.id))[0]!)).toEqual([
         theirUi.aliasId,
       ]);

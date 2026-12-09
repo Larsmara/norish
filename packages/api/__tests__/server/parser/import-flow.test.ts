@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILT_IN_CATEGORIES } from "@norish/shared/lib/categories";
 
 const mockExtractRecipeWithAI = vi.fn();
+const mockParseImages = vi.fn();
 const mockIsVideoUrl = vi.fn(() => false);
 const mockFetchRenderedPage = vi.fn();
 const mockRenderStatus = vi.fn((): number | null => 200);
@@ -25,6 +26,11 @@ const mockServerConfig = {
   YT_DLP_BIN_DIR: "/tmp/bin",
   YT_DLP_VERSION: "2025.11.12",
 };
+
+vi.mock("@norish/api/parser/parsers/images", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@norish/api/parser/parsers/images")>()),
+  parseImages: mockParseImages,
+}));
 
 vi.mock("@norish/api/parser/recipe-extraction", () => ({
   extractRecipeWithAI: mockExtractRecipeWithAI,
@@ -157,7 +163,8 @@ describe("parseRecipeFromUrl import flow", () => {
       recipe: {},
       media: { images: [], videos: [] },
     });
-    mockAdaptRecipeScrapersResponse.mockResolvedValue(structuredRecipe);
+    mockAdaptRecipeScrapersResponse.mockResolvedValue({ ...structuredRecipe });
+    mockParseImages.mockReset().mockResolvedValue({ images: [] });
     mockCollectIngredientStrings.mockReturnValue(["1 egg"]);
     mockProcessVideoRecipe.mockResolvedValue(structuredRecipe);
     mockExtractRecipeWithAI.mockResolvedValue(aiRecipe);
@@ -461,6 +468,54 @@ describe("parseRecipeFromUrl import flow", () => {
 
     expect(result).toMatchObject({ recipe: aiRecipe, usedAI: true });
     expect(mockCallRecipeScrapersParser).not.toHaveBeenCalled();
+  });
+
+  it("recovers a source-page image when the structured gallery is empty", async () => {
+    const images = [{ image: "/recipes/recipe-1/hero.jpg", order: 0 }];
+
+    mockFetchRenderedPage.mockResolvedValue(
+      '<html><head><meta property="og:image" content="/hero.jpg?key=a&amp;sig=b"></head></html>'
+    );
+    mockParseImages.mockResolvedValue({ images });
+
+    const { parseRecipeFromUrl } = await import("@norish/api/parser");
+    const result = await parseRecipeFromUrl("https://example.com/recipe", "recipe-1", {
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
+
+    expect(mockParseImages).toHaveBeenCalledWith(
+      ["https://example.com/hero.jpg?key=a&sig=b"],
+      "recipe-1"
+    );
+    expect(result.recipe.images).toEqual(images);
+  });
+
+  it("preserves a successful structured gallery without a fallback download", async () => {
+    const images = [
+      { image: "/recipes/recipe-1/first.jpg", order: 0 },
+      { image: "/recipes/recipe-1/second.jpg", order: 1 },
+    ];
+
+    mockAdaptRecipeScrapersResponse.mockResolvedValue({ ...structuredRecipe, images });
+
+    const { parseRecipeFromUrl } = await import("@norish/api/parser");
+    const result = await parseRecipeFromUrl("https://example.com/recipe", "recipe-1", {
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
+
+    expect(result.recipe.images).toEqual(images);
+    expect(mockParseImages).not.toHaveBeenCalled();
+  });
+
+  it("keeps the recipe when optional image recovery fails", async () => {
+    mockParseImages.mockRejectedValue(new Error("Image unavailable"));
+
+    const { parseRecipeFromUrl } = await import("@norish/api/parser");
+    const result = await parseRecipeFromUrl("https://example.com/recipe", "recipe-1", {
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
+
+    expect(result).toEqual({ recipe: structuredRecipe, usedAI: false });
   });
 
   it("returns a successful Python parser result without running AI", async () => {

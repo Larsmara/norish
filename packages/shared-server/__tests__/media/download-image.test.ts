@@ -27,7 +27,8 @@ vi.mock("@norish/shared-server/logger", () => {
   return { serverLogger: logger, createLogger: () => logger };
 });
 
-const { downloadImage } = await import("@norish/shared-server/media/storage");
+const { downloadImage, normalizeJsonLdImages } =
+  await import("@norish/shared-server/media/storage");
 
 const RECIPE_ID = "0c7fcd0e-4f1a-4f5f-9a5e-92b1a54d21aa";
 let server: http.Server;
@@ -51,6 +52,14 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 describe("downloadImage", () => {
+  it("decodes escaped signed query separators without re-encoding the signature", () => {
+    const signed = "https://cdn.example/dish.jpg?key=a%2Fb&amp;sig=x%2By&#38;size=800";
+
+    expect(normalizeJsonLdImages(signed)).toEqual([
+      { url: "https://cdn.example/dish.jpg?key=a%2Fb&sig=x%2By&size=800" },
+    ]);
+  });
+
   it("refuses an image on a private address", async () => {
     renderers.allowPrivateAddresses = false;
 

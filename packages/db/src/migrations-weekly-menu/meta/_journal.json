@@ -8,6 +8,27 @@
       "when": 1796700000000,
       "tag": "0000_weekly_menu_items",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796724000000,
+      "tag": "0001_target_servings",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796730000000,
+      "tag": "0002_weekly_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796740000000,
+      "tag": "0003_weekly_groceries",
+      "breakpoints": true
     }
   ]
 }

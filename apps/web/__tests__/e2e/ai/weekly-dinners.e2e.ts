@@ -39,6 +39,12 @@ test("weekly dinners: switch the preference, add a recipe, mark it cooked and un
 
   await expect(card).toHaveAttribute("data-cooked", "false");
 
+  await expect(card.getByText("2 servings")).toBeVisible();
+  await card.getByRole("button", { name: "More servings" }).click();
+  await expect(card.getByText("3 servings")).toBeVisible();
+  await page.reload();
+  await expect(card.getByText("3 servings")).toBeVisible();
+
   await card.getByRole("button", { name: "Mark as cooked" }).click();
   await expect(card).toHaveAttribute("data-cooked", "true");
   await expect(card.getByLabel("Cooked")).toBeVisible();

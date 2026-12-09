@@ -548,6 +548,8 @@ const PLAIN_COLUMNS: Record<string, string[]> = {
   user_caldav_config: ["breakfast_time", "lunch_time", "dinner_time", "snack_time"],
   user: ["id", "preferences"],
   verification: ["id", "identifier", "value"],
+  weekly_grocery_contributions: ["key", "name", "unit"],
+  weekly_proposal_items: ["planning_note"],
 };
 
 describe("what the re-key covers", () => {

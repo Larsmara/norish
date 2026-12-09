@@ -27,16 +27,19 @@ function DinnerCard({
   entry,
   busy,
   onCook,
+  onServings,
   onUndo,
   onRemove,
 }: {
   entry: Entry;
   busy: boolean;
   onCook: () => void;
+  onServings: (servings: number) => void;
   onUndo: () => void;
   onRemove: () => void;
 }) {
   const t = useTranslations("weeklyMenu");
+  const recipeT = useTranslations("recipes.detail");
   const cooked = Boolean(entry.cookedOn);
 
   return (
@@ -88,6 +91,31 @@ function DinnerCard({
       >
         <XMarkIcon aria-hidden="true" className="h-4 w-4" />
       </Button>
+      <div className="flex items-center justify-between gap-1 px-2 pb-2">
+        <Button
+          isIconOnly
+          aria-label={recipeT("decreaseServings")}
+          isDisabled={busy || entry.targetServings <= 1}
+          size="sm"
+          variant="tertiary"
+          onPress={() => onServings(entry.targetServings - 1)}
+        >
+          −
+        </Button>
+        <span className="text-muted text-xs">
+          {recipeT("servingsCount", { count: entry.targetServings })}
+        </span>
+        <Button
+          isIconOnly
+          aria-label={recipeT("increaseServings")}
+          isDisabled={busy || entry.targetServings >= 2147483647}
+          size="sm"
+          variant="tertiary"
+          onPress={() => onServings(entry.targetServings + 1)}
+        >
+          +
+        </Button>
+      </div>
       <div className="px-2 pb-2">
         <Button
           fullWidth
@@ -132,6 +160,9 @@ export default function WeeklyDinners() {
           </p>
         </div>
         <div className="flex items-center gap-1">
+          <Link href="/weekly-planning" className="text-accent px-2 text-sm font-medium">
+            {t("planning.title")}
+          </Link>
           <Button
             isIconOnly
             aria-label={t("previousWeek")}
@@ -174,6 +205,7 @@ export default function WeeklyDinners() {
               entry={entry}
               onCook={() => menu.markCooked(entry.id, today)}
               onRemove={() => menu.remove(entry.id)}
+              onServings={(servings) => menu.updateServings(entry.id, servings)}
               onUndo={() => menu.undoCooked(entry.id)}
             />
           ))}

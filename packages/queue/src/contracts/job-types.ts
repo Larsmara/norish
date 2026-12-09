@@ -12,6 +12,8 @@ export interface RecipeImportJobData {
   /** The importer's household when queued, for the duplicate key only: the job reads it afresh. */
   householdId: string;
   forceAI?: boolean;
+  origin?: "ai" | "manual";
+  proposalId?: string;
 }
 
 export type AddImportJobResult =

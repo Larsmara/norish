@@ -13,7 +13,9 @@ import {
   plannedItems,
   recurringGroceries,
   stores,
+  weeklyGroceryContributions,
   weeklyMenuItems,
+  weeklyProposals,
 } from "@norish/db/schema";
 
 import { mergeHouseholdCatalogueTx } from "./household-catalogue";
@@ -28,6 +30,7 @@ const MOVED_WHOLE = [
   recurringGroceries,
   plannedItems,
   weeklyMenuItems,
+  weeklyGroceryContributions,
 ] as const;
 
 /** One per household and food: where both hold one, the joined household's stays, as its members
@@ -59,6 +62,26 @@ export async function mergeHouseholdRowsTx(
       );
     await tx.update(table).set({ householdId: into }).where(eq(table.householdId, from));
   }
+  // Destination proposals win a week collision. Never delete their recipes.
+  await tx
+    .delete(weeklyProposals)
+    .where(
+      and(
+        eq(weeklyProposals.householdId, from),
+        inArray(
+          weeklyProposals.weekStart,
+          qb
+            .select({ week: weeklyProposals.weekStart })
+            .from(weeklyProposals)
+            .where(eq(weeklyProposals.householdId, into))
+        )
+      )
+    );
+  await tx
+    .update(weeklyProposals)
+    .set({ householdId: into })
+    .where(eq(weeklyProposals.householdId, from));
+
   // Both sets of Stores are kept, the joiner's after the household's.
   const last = qb
     .select({ order: max(stores.sortOrder) })

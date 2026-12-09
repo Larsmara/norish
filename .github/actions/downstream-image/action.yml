@@ -65,13 +65,14 @@ runs:
         up=$(ls packages/db/src/migrations/*.sql | wc -l)
         echo "repo upstream sql files: $up"
         test "$(q 'select count(*) from drizzle.__drizzle_migrations')" = "$up"
-        test "$(q 'select count(*) from drizzle.__downstream_migrations')" = "1"
+        down=$(ls packages/db/src/migrations-weekly-menu/*.sql | wc -l)
+        test "$(q 'select count(*) from drizzle.__downstream_migrations')" = "$down"
         test "$(q "select to_regclass('public.weekly_menu_items')")" = "weekly_menu_items"
         docker restart norish
         for i in $(seq 1 60); do curl -fsS http://localhost:3000/api/v1/health/live >/dev/null && break; sleep 5; done
         curl -fsS http://localhost:3000/api/v1/health/live
         test "$(q 'select count(*) from drizzle.__drizzle_migrations')" = "$up"
-        test "$(q 'select count(*) from drizzle.__downstream_migrations')" = "1"
+        test "$(q 'select count(*) from drizzle.__downstream_migrations')" = "$down"
 
     - name: Container logs
       if: ${{ always() }}

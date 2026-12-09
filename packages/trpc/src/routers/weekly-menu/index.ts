@@ -9,6 +9,7 @@ import {
   markWeeklyMenuItemCooked,
   removeWeeklyMenuItem,
   undoWeeklyMenuItemCooked,
+  updateWeeklyMenuServings,
 } from "@norish/db/repositories/weekly-menu";
 import { publishCalendarItemEvent } from "@norish/shared-server/realtime/calendar-items";
 import { announceRemovedShareLinks } from "@norish/shared-server/realtime/share-link-events";
@@ -29,6 +30,8 @@ const mondayString = dateString.refine(
   (s) => new Date(`${s}T00:00:00Z`).getUTCDay() === 1,
   "weekStart must be a Monday"
 );
+
+const targetServings = z.number().int().positive().max(2147483647);
 
 const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Weekly menu item not found" });
 
@@ -68,7 +71,14 @@ export const weeklyMenuRouter = router({
     .query(({ ctx, input }) => listWeeklyMenu(ctx.householdId, input.weekStart)),
 
   add: authedProcedure
-    .input(z.object({ id: z.uuid().optional(), weekStart: mondayString, recipeId: z.uuid() }))
+    .input(
+      z.object({
+        id: z.uuid().optional(),
+        weekStart: mondayString,
+        recipeId: z.uuid(),
+        targetServings: targetServings.optional(),
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       await assertRecipeAccess(ctx, input.recipeId, "use");
 
@@ -78,7 +88,22 @@ export const weeklyMenuRouter = router({
         weekStart: input.weekStart,
         recipeId: input.recipeId,
         addedBy: ctx.user.id,
+        targetServings: input.targetServings,
       });
+    }),
+
+  updateServings: authedProcedure
+    .input(z.object({ id: z.uuid(), targetServings }))
+    .mutation(async ({ ctx, input }) => {
+      const found = await listOwnRecipeId(ctx.householdId, input.id);
+
+      if (!found) throw notFound();
+      await assertRecipeAccess(ctx, found, "use");
+      const row = await updateWeeklyMenuServings(ctx.householdId, input.id, input.targetServings);
+
+      if (!row) throw notFound();
+
+      return row;
     }),
 
   remove: authedProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ ctx, input }) => {

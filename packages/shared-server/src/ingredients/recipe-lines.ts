@@ -158,7 +158,12 @@ export function createResolvedRecipe(
   userId: string,
   payload: FullRecipeInsertDTO,
   actor: LineActor,
-  options: { entryOptions?: EntryWriteOptions; copy?: RecipeCopy } = {}
+  options: {
+    entryOptions?: EntryWriteOptions;
+    copy?: RecipeCopy;
+    originTag?: string;
+    proposalImport?: { proposalId: string; householdId: string };
+  } = {}
 ): Promise<CreateRecipeResult | null> {
   return writeResolved(
     async () => {
@@ -170,7 +175,15 @@ export function createResolvedRecipe(
       });
     },
     (resolved) =>
-      createRecipeWithRefs(recipeId, userId, resolved, options.entryOptions, options.copy)
+      createRecipeWithRefs(
+        recipeId,
+        userId,
+        resolved,
+        options.entryOptions,
+        options.copy,
+        options.originTag,
+        options.proposalImport
+      )
   ).then(async (created) => {
     // Its Tags, Cuisines and Categories may be new entries, and count one recipe more.
     if (created?.status === "inserted") await announceRecipeListsChanged(created.recipeId);

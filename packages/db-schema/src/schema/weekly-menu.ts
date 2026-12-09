@@ -1,4 +1,5 @@
-import { date, index, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, date, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 
 import { users } from "./auth";
 import { households } from "./households";
@@ -24,6 +25,7 @@ export const weeklyMenuItems = pgTable(
       .notNull()
       .references(() => recipes.id, { onDelete: "cascade" }),
     addedBy: text("added_by").references(() => users.id, { onDelete: "set null" }),
+    targetServings: integer("target_servings").notNull().default(2),
     cookedOn: date("cooked_on"),
     /** The calendar entry made by "Mark as cooked"; null once that entry is deleted. */
     cookedPlannedItemId: uuid("cooked_planned_item_id").references(() => plannedItems.id, {
@@ -37,6 +39,7 @@ export const weeklyMenuItems = pgTable(
       t.weekStart,
       t.recipeId
     ),
+    check("weekly_menu_items_target_servings_positive", sql`${t.targetServings} > 0`),
     index("idx_weekly_menu_items_household_week").on(t.householdId, t.weekStart),
   ]
 );

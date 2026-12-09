@@ -242,6 +242,11 @@ async function convertToJpeg(
 }
 
 // --- JSON-LD image normalization ---
+// Decode escaped query separators without rebuilding signed CDN query strings.
+function decodeImageUrl(url: string): string {
+  return url.replace(/&(?:amp|#0*38|#x0*26);/gi, "&");
+}
+
 export function normalizeJsonLdImages(imageField: any): ImageCandidate[] {
   if (!imageField) return [];
 
@@ -250,7 +255,7 @@ export function normalizeJsonLdImages(imageField: any): ImageCandidate[] {
 
     if (typeof node === "string") {
       try {
-        return { url: new URL(node).toString() };
+        return { url: new URL(decodeImageUrl(node)).toString() };
       } catch {
         // If it's not a valid URL, skip it
         return null;
@@ -269,7 +274,7 @@ export function normalizeJsonLdImages(imageField: any): ImageCandidate[] {
       let href = String(url);
 
       try {
-        href = new URL(href).toString();
+        href = new URL(decodeImageUrl(href)).toString();
       } catch {
         // Invalid URL, skip it
         return null;
@@ -456,7 +461,25 @@ export async function downloadImage(url: string, recipeId: string): Promise<stri
     );
   }
 
-  const arrayBuffer = await res.arrayBuffer();
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+      size += value.byteLength;
+      if (size > SERVER_CONFIG.MAX_IMAGE_FILE_SIZE) throw new Error("Image too large");
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+
+  const arrayBuffer = Buffer.concat(chunks);
 
   // Check actual size
   if (arrayBuffer.byteLength > SERVER_CONFIG.MAX_IMAGE_FILE_SIZE) {

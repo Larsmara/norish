@@ -15,6 +15,7 @@ import {
   markWeeklyMenuItemCooked,
   removeWeeklyMenuItem,
   undoWeeklyMenuItemCooked,
+  updateWeeklyMenuServings,
 } from "@norish/db/repositories/weekly-menu";
 import { weeklyMenuItems } from "@norish/db/schema";
 
@@ -56,6 +57,21 @@ describe("the menu", () => {
 
     expect(a.id).toBe(b.id);
     expect(await listWeeklyMenu(household(), week)).toHaveLength(1);
+  });
+
+  it("stores and adjusts target servings independently of recipe yield", async () => {
+    const item = await add();
+    const [original] = await listWeeklyMenu(household(), week);
+
+    expect(item.targetServings).toBe(2);
+    expect(await updateWeeklyMenuServings(household(), item.id, 3)).toMatchObject({
+      targetServings: 3,
+    });
+    expect(await listWeeklyMenu(household(), week)).toMatchObject([
+      { targetServings: 3, servings: original!.servings },
+    ]);
+    expect(await add()).toMatchObject({ targetServings: 3 });
+    expect(await updateWeeklyMenuServings(testHouseholdOf(otherUserId), item.id, 4)).toBeNull();
   });
 
   it("is the household's own: another household neither sees, cooks nor undoes it", async () => {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UnitsMap } from "@norish/config/zod/server-config";
 import defaultUnits from "@norish/config/units.default.json";
+import { weeklyGroceryIds } from "@norish/db/repositories/weekly-groceries";
 import { trpcLogger } from "@norish/shared-server/logger";
 
 import {
@@ -69,6 +70,9 @@ const storeProductsRepository = vi.hoisted(() => ({
 vi.mock("@norish/db/repositories/household-shares", () => import("../mocks/household-shares"));
 vi.mock("@norish/db", () => import("../mocks/db"));
 vi.mock("@norish/db/drizzle", () => import("../mocks/drizzle"));
+vi.mock("@norish/db/repositories/weekly-groceries", () => ({
+  weeklyGroceryIds: vi.fn(async () => new Set<string>()),
+}));
 vi.mock("@norish/db/repositories/stores", () => storesRepository);
 vi.mock("@norish/db/repositories/store-products", () => storeProductsRepository);
 vi.mock("@norish/shared-server/realtime/stores", () => import("../mocks/realtime/stores"));
@@ -129,6 +133,28 @@ describe("groceries openapi procedures", () => {
     const result = await caller.listGroceries();
 
     expect(result).toEqual(mockGroceries);
+  });
+
+  it("does not merge manual adds into weekly generated groceries", async () => {
+    const id = crypto.randomUUID();
+
+    vi.mocked(weeklyGroceryIds).mockResolvedValueOnce(new Set([id]));
+    listGroceriesByHousehold.mockResolvedValue([
+      createMockGrocery({ id, name: "Milk", amount: 1, unit: "pcs" }),
+    ]);
+    createGroceries.mockImplementation(
+      async (items: Array<{ id: string; groceries: { name: string | null } }>) => ({
+        created: items.map(({ id, groceries }) => createMockGrocery({ id, name: groceries.name })),
+        shifted: [],
+      })
+    );
+
+    const caller = openApiGroceriesRouter.createCaller(createMockCallerContext(ctx));
+    await caller.createGrocery({ name: "Milk", amount: 1, unit: "pcs", isDone: false });
+
+    expect(weeklyGroceryIds).toHaveBeenCalledWith(mockHousehold.id, TX);
+    expect(createGroceries).toHaveBeenCalled();
+    expect(updateGroceries).not.toHaveBeenCalled();
   });
 
   it("creates and returns the groceries for the API endpoint", async () => {

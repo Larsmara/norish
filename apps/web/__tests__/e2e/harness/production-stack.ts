@@ -31,6 +31,8 @@ export interface HarnessUser {
 interface ProductionStackOptions {
   project: "offline" | "ai" | "realtime" | "base-path" | "master-key" | "demo";
   databaseName: string;
+  previewHost?: string;
+  previewPort?: number;
   users: readonly [HarnessUser, HarnessUser];
   /**
    * Extra variables layered over the server's own environment. Deliberately a
@@ -77,8 +79,9 @@ let nextHostPort = 20_000 + Number(process.env.TEST_PARALLEL_INDEX ?? 0) * 1_000
  * The server and the embedded parser get one too, so stacks running side by
  * side, or beside a dev server, never share (or kill) each other's ports.
  */
-export async function freeHostPort(): Promise<number> {
+export async function freeHostPort(excluded?: number): Promise<number> {
   while (
+    nextHostPort === excluded ||
     !(await canListen(nextHostPort, "127.0.0.1")) ||
     !(await canListen(nextHostPort, "0.0.0.0"))
   )
@@ -96,23 +99,6 @@ function canListen(port: number, host: string): Promise<boolean> {
     probe.unref();
     probe.once("error", () => resolve(false));
     probe.listen(port, host, () => probe.close(() => resolve(true)));
-  });
-}
-
-function portIsOpen(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = net.createConnection({ host: "127.0.0.1", port });
-
-    socket.setTimeout(500);
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("timeout", () => {
-      socket.destroy();
-      resolve(false);
-    });
-    socket.once("error", () => resolve(false));
   });
 }
 
@@ -155,13 +141,16 @@ export class ProductionStack {
     // directory of its own, and a free port once it starts.
     const worker = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
-    this.runtimeDir = path.join(E2E_RUNTIME_DIR, `${options.project}-${worker}`);
+    this.runtimeDir = path.join(
+      E2E_RUNTIME_DIR,
+      options.previewHost ? "manual-preview" : `${options.project}-${worker}`
+    );
     this.uploadsDir = path.join(this.runtimeDir, "uploads");
   }
 
   /** Fixed for the stack's life: a restarted server keeps its origin. */
   get origin(): string {
-    return `http://localhost:${this.port}`;
+    return `http://${this.options.previewHost ?? "localhost"}:${this.port}`;
   }
 
   /** The origin plus the base path the build was made for. */
@@ -235,10 +224,13 @@ export class ProductionStack {
     let phase = "container provisioning";
 
     try {
-      this.serverPort = await freeHostPort();
-      const valkeyHostPort = await freeHostPort();
+      this.serverPort = this.options.previewPort ?? (await freeHostPort());
+      if (this.options.previewPort && !(await canListen(this.serverPort, "0.0.0.0"))) {
+        throw new Error("Requested preview port is already in use");
+      }
+      const valkeyHostPort = await freeHostPort(this.serverPort);
 
-      this.parserPort = await freeHostPort();
+      this.parserPort = await freeHostPort(this.serverPort);
       const [postgresResult, valkeyResult] = await Promise.allSettled([
         new PostgreSqlContainer("postgres:17-alpine")
           .withDatabase(this.options.databaseName)
@@ -310,7 +302,7 @@ export class ProductionStack {
     if (this.activeServer) return this.activeServer;
     ensureBuilt();
 
-    if (await portIsOpen(this.port)) {
+    if (!(await canListen(this.port, this.options.previewHost ?? "127.0.0.1"))) {
       throw new Error(
         `[${this.options.project}] port ${this.port} is already in use; stop the lingering process before running browser E2E`
       );
@@ -355,7 +347,7 @@ export class ProductionStack {
 
         const closeDeadline = Date.now() + STOP_TIMEOUT_MS;
 
-        while (await portIsOpen(this.port)) {
+        while (!(await canListen(this.port, this.options.previewHost ?? "127.0.0.1"))) {
           if (Date.now() >= closeDeadline) {
             throw new Error(
               `[${this.options.project}] production port ${this.port} stayed open after process exit`
@@ -479,6 +471,7 @@ export class ProductionStack {
       ...process.env,
       NODE_ENV: "production",
       PORT: String(this.port),
+      ...(this.options.previewHost ? { HOST: this.options.previewHost } : {}),
       PARSER_API_PORT: String(this.parserPort),
       DATABASE_URL: this.databaseUrl,
       VALKEY_URL: this.valkeyConnectionUrl!,

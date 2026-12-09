@@ -59,6 +59,9 @@ import type { RemovedShareLink } from "./share-link-helpers";
 import type { StepInsertWithImages } from "./steps";
 import {
   cookbookRecipes,
+  groceries,
+  households,
+  householdShares,
   measurementSystemEnum,
   plannedItems,
   recipeFavorites,
@@ -69,9 +72,14 @@ import {
   recipes,
   recipeTags,
   recipeVideos,
+  savedCopies,
+  shareLinks,
   stepImages,
   steps as stepsTable,
   tags,
+  weeklyMenuItems,
+  weeklyProposalItems,
+  weeklyProposals,
 } from "../schema";
 import {
   FullRecipeInsertSchema,
@@ -96,6 +104,7 @@ import {
   writeRecipeLineFoodsTx,
 } from "./ingredients";
 import {
+  appendRecipeEntriesTx,
   lockEntryNamesTx,
   recipeCarriesFoldsSql,
   replaceRecipeEntriesByNameTx,
@@ -166,7 +175,10 @@ export async function deleteRecipeById(
  * (stale); one already gone counts as deleted, so a replayed delete succeeds.
  * Answers the links of the plan entries that went with them.
  */
-export async function deleteRecipesByIds(items: Array<{ id: string; version: number }>): Promise<{
+export async function deleteRecipesByIds(
+  items: Array<{ id: string; version: number }>,
+  proposalCleanup?: { proposalId: string; householdId: string }
+): Promise<{
   deletedIds: string[];
   staleIds: string[];
   removedShareLinks: RemovedShareLink[];
@@ -182,9 +194,57 @@ export async function deleteRecipesByIds(items: Array<{ id: string; version: num
   );
   const { deleted, removedShareLinks, changedPlans } = await db.transaction(async (trx) => {
     // Locked first, so the entries and their links go exactly with the recipes deleted below.
-    const locked = (
+    let locked = (
       await trx.select({ id: recipes.id }).from(recipes).where(matching).for("update")
     ).map((row) => row.id);
+    if (proposalCleanup) {
+      // Recheck provenance and usage after taking recipe locks. Any uncertainty keeps the recipe.
+      const eligible: string[] = [];
+      for (const id of locked) {
+        const [row] = await trx
+          .select({ id: recipes.id })
+          .from(recipes)
+          .where(
+            and(
+              eq(recipes.id, id),
+              eq(recipes.householdId, proposalCleanup.householdId),
+              eq(recipes.version, 1),
+              exists(
+                trx
+                  .select({ id: weeklyProposalItems.id })
+                  .from(weeklyProposalItems)
+                  .innerJoin(
+                    weeklyProposals,
+                    eq(weeklyProposals.id, weeklyProposalItems.proposalId)
+                  )
+                  .where(
+                    and(
+                      eq(weeklyProposalItems.recipeId, id),
+                      eq(weeklyProposals.id, proposalCleanup.proposalId),
+                      eq(weeklyProposals.householdId, proposalCleanup.householdId),
+                      eq(weeklyProposals.status, "accepted"),
+                      eq(weeklyProposalItems.importedForProposal, true),
+                      eq(weeklyProposalItems.selected, false),
+                      eq(weeklyProposalItems.saveRecipe, false)
+                    )
+                  )
+              ),
+              sql`not exists (select 1 from ${weeklyProposalItems} where ${weeklyProposalItems.recipeId} = ${id} and ${weeklyProposalItems.proposalId} <> ${proposalCleanup.proposalId})`,
+              sql`not exists (select 1 from ${weeklyMenuItems} where ${weeklyMenuItems.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${plannedItems} where ${plannedItems.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${recipeFavorites} where ${recipeFavorites.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${recipeRatings} where ${recipeRatings.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${cookbookRecipes} where ${cookbookRecipes.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${shareLinks} where ${shareLinks.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${savedCopies} where ${savedCopies.sourceRecipeId} = ${id} or ${savedCopies.recipeId} = ${id})`,
+              sql`not exists (select 1 from ${householdShares} where ${householdShares.sharingHouseholdId} = ${proposalCleanup.householdId} and ${householdShares.recipes})`,
+              sql`not exists (select 1 from ${groceries} join ${recipeIngredients} on ${groceries.recipeIngredientId} = ${recipeIngredients.id} where ${recipeIngredients.recipeId} = ${id})`
+            )
+          );
+        if (row) eligible.push(id);
+      }
+      locked = eligible;
+    }
     const entries = inArray(plannedItems.recipeId, locked);
     const links = locked.length > 0 ? await deletePlannedItemShareLinks(trx, entries) : [];
     const plans =
@@ -194,7 +254,13 @@ export async function deleteRecipesByIds(items: Array<{ id: string; version: num
             .from(plannedItems)
             .where(entries)
         : [];
-    const rows = await trx.delete(recipes).where(matching).returning({ id: recipes.id });
+    const rows =
+      locked.length > 0
+        ? await trx
+            .delete(recipes)
+            .where(and(matching, inArray(recipes.id, locked)))
+            .returning({ id: recipes.id })
+        : [];
 
     return {
       deleted: rows,
@@ -1042,13 +1108,22 @@ export type WithIngredientResolutions<T> = T & { ingredientResolutions: Ingredie
 function lockRecipeEntryFoldsTx(
   tx: DbTransaction,
   payload: { tags?: readonly { name: string }[]; categories?: readonly string[] },
-  entryOptions: EntryWriteOptions
+  entryOptions: EntryWriteOptions,
+  originTag?: string,
+  candidate = false
 ) {
-  if (entryOptions.createEntries === false) return;
+  if (entryOptions.createEntries === false && !originTag && !candidate) return;
 
   return lockEntryNamesTx(tx, {
-    tag: payload.tags?.map((tag) => tag.name),
-    category: payload.categories && categoryNamesToWrite(payload.categories, entryOptions),
+    tag: [
+      ...(entryOptions.createEntries === false ? [] : (payload.tags ?? []).map((tag) => tag.name)),
+      ...(originTag ? [originTag] : []),
+      ...(candidate ? ["Weekly candidate"] : []),
+    ],
+    category:
+      entryOptions.createEntries !== false && payload.categories
+        ? categoryNamesToWrite(payload.categories, entryOptions)
+        : undefined,
   });
 }
 
@@ -1065,7 +1140,9 @@ export async function createRecipeWithRefs(
   userId: string,
   input: WithIngredientResolutions<FullRecipeInsertDTO>,
   entryOptions: EntryWriteOptions = {},
-  copy?: RecipeCopy
+  copy?: RecipeCopy,
+  originTag?: string,
+  proposalImport?: { proposalId: string; householdId: string }
 ): Promise<CreateRecipeResult | null> {
   const resolutions = input.ingredientResolutions;
   const parsed = FullRecipeInsertSchema.safeParse(input);
@@ -1107,6 +1184,13 @@ export async function createRecipeWithRefs(
   };
 
   const result = await db.transaction(async (tx): Promise<CreateRecipeResult> => {
+    if (proposalImport) {
+      await tx
+        .select({ id: households.id })
+        .from(households)
+        .where(eq(households.id, proposalImport.householdId))
+        .for("no key update");
+    }
     if (copy) {
       // Decided under the household's lock, so of two saves at once the second finds the first.
       await lockHouseholdCopiesTx(tx, copy.householdId);
@@ -1154,8 +1238,36 @@ export async function createRecipeWithRefs(
     const rid = inserted.id;
 
     if (copy?.savedFrom) await rememberRecipeCopyTx(tx, rid, copy.savedFrom);
-    await lockRecipeHouseholdsTx(tx, { recipeIds: [rid] });
-    await lockRecipeEntryFoldsTx(tx, payload, entryOptions);
+    const recipeHouseholds = await lockRecipeHouseholdsTx(tx, { recipeIds: [rid] });
+    let candidate = false;
+    if (proposalImport && recipeHouseholds.get(rid) === proposalImport.householdId) {
+      const [proposal] = await tx
+        .select({ id: weeklyProposals.id })
+        .from(weeklyProposals)
+        .where(
+          and(
+            eq(weeklyProposals.id, proposalImport.proposalId),
+            eq(weeklyProposals.householdId, proposalImport.householdId),
+            eq(weeklyProposals.status, "proposed")
+          )
+        );
+      if (proposal) {
+        await tx.insert(weeklyProposalItems).values({
+          proposalId: proposal.id,
+          recipeId: rid,
+          importedForProposal: true,
+        });
+        await tx
+          .update(weeklyProposals)
+          .set({
+            version: sql`${weeklyProposals.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(weeklyProposals.id, proposal.id));
+        candidate = true;
+      }
+    }
+    await lockRecipeEntryFoldsTx(tx, payload, entryOptions, originTag, candidate);
     if (payload.tags.length) {
       await replaceRecipeEntriesByNameTx(
         tx,
@@ -1165,6 +1277,9 @@ export async function createRecipeWithRefs(
         entryOptions
       );
     }
+
+    if (originTag) await appendRecipeEntriesTx(tx, "tag", rid, [originTag]);
+    if (candidate) await appendRecipeEntriesTx(tx, "tag", rid, ["Weekly candidate"]);
 
     if (payload.cuisines.length) {
       await replaceRecipeEntryIdsTx(tx, "cuisine", rid, payload.cuisines);

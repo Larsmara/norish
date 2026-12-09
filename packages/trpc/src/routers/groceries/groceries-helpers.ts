@@ -35,6 +35,7 @@ import {
   findBestIngredientStorePreference,
   upsertIngredientStorePreference,
 } from "@norish/db/repositories/stores";
+import { weeklyGroceryIds } from "@norish/db/repositories/weekly-groceries";
 import { getUnits } from "@norish/shared-server/config/server-config-loader";
 import {
   groceryParts,
@@ -208,13 +209,14 @@ async function planAdds(
     parts.length > 0
       ? await listGroceriesByHousehold(ctx.householdId, { includeDone: false }, tx)
       : [];
+  const attributed = parts.length ? await weeklyGroceryIds(ctx.householdId, tx) : new Set<string>();
   const existingByKey = new Map<string, GroceryMergeCandidate>();
 
   for (const grocery of existingGroceries) {
     const normalizedName = normalizeForMerge(grocery.name);
 
     // The grocery an edit renames is not merged into under the name it is losing.
-    if (normalizedName && grocery.id !== edit?.name.groceryId) {
+    if (normalizedName && grocery.id !== edit?.name.groceryId && !attributed.has(grocery.id)) {
       const recipeKey = grocery.recipeIngredientId ?? "manual";
       const recurringKey = grocery.recurringGroceryId ?? "none";
       const key = `${normalizedName}|${recipeKey}|${recurringKey}`;

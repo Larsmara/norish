@@ -20,6 +20,7 @@ import { siteAuthTokensRouter } from "./routers/site-auth-tokens";
 import { storesRouter } from "./routers/stores";
 import { userRouter } from "./routers/user";
 import { weeklyMenuRouter } from "./routers/weekly-menu";
+import { weeklyProposalsRouter } from "./routers/weekly-proposals";
 import { router } from "./trpc";
 
 export const appRouter = router({
@@ -46,6 +47,7 @@ export const appRouter = router({
   siteAuthTokens: siteAuthTokensRouter,
   shareLinks: shareLinksRouter,
   weeklyMenu: weeklyMenuRouter,
+  weeklyProposals: weeklyProposalsRouter,
 });
 
 // Export type definition of API
