@@ -52,11 +52,12 @@
     "remove": "Remove",
     "preserve": "Keep for review",
     "pantry": "In pantry",
-    "exclude": "Leave off list",
     "protected": "Edited, completed or removed groceries are not overwritten. Review their changed requirements manually.",
     "unchanged": "No grocery changes needed.",
     "error": "Could not reconcile groceries. Refresh the preview and try again.",
     "success": "Grocery changes applied.",
-    "open": "Open groceries"
+    "generate": "Zaktualizuj zakupy",
+    "loading": "Wczytywanie zmian…",
+    "close": "Zamknij"
   }
 }

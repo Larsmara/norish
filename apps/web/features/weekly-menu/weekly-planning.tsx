@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useReaderToday } from "@/components/reader-today";
 import ConfirmModal from "@/components/shared/confirm-modal";
 import FallbackImage from "@/components/shared/fallback-image";
-import { Button, Card } from "@heroui/react";
+import { Button, buttonVariants, Card } from "@heroui/react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { useWeeklyProposal } from "@norish/shared-react/weekly-menu";
@@ -13,7 +13,6 @@ import { parseDateKey } from "@norish/shared/lib/helpers";
 
 import RecipePicker from "./recipe-picker";
 import { isoWeekNumber, shiftWeek, weekEnd, weekStartOf } from "./week";
-import WeeklyGroceries from "./weekly-groceries";
 
 export default function WeeklyPlanning() {
   const t = useTranslations("weeklyMenu");
@@ -136,6 +135,14 @@ export default function WeeklyPlanning() {
                 </p>
                 <p className="text-muted text-sm">{t("planning.counts", { selected, saved })}</p>
               </div>
+              {accepted && (
+                <Link
+                  className={buttonVariants({ variant: "primary" })}
+                  href={`/groceries?week=${weekStart}`}
+                >
+                  {t("groceries.generate")}
+                </Link>
+              )}
               {!accepted && (
                 <div className="flex flex-wrap gap-2">
                   <Button isDisabled={busy} variant="secondary" onPress={() => setPickerOpen(true)}>
@@ -151,7 +158,6 @@ export default function WeeklyPlanning() {
               )}
             </Card>
 
-            {accepted && <WeeklyGroceries key={weekStart} weekStart={weekStart} />}
             {items.length === 0 && <p className="text-muted">{t("planning.empty")}</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {items.map((item) => (

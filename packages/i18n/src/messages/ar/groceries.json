@@ -20,7 +20,8 @@
   },
   "item": {
     "unnamedItem": "غرض بلا اسم",
-    "items": "{count, plural, zero {لا توجد أغراض} one {غرض واحد} two {غرضان} few {# أغراض} many {# غرضًا} other {# غرض}}"
+    "items": "{count, plural, zero {لا توجد أغراض} one {غرض واحد} two {غرضان} few {# أغراض} many {# غرضًا} other {# غرض}}",
+    "inPantry": "في المؤونة"
   },
   "store": {
     "unsorted": "غير مصنّف",

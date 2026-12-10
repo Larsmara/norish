@@ -15,6 +15,7 @@ import { lineOf } from "@norish/shared-react/groceries";
 import { shownAmount } from "@norish/shared/lib/grocery-grouping";
 
 import { GroceryPrice } from "./grocery-price";
+import { PantryMark } from "./pantry-presence";
 import { RecurrencePill } from "./recurrence-pill";
 
 interface GroceryItemProps {
@@ -67,6 +68,7 @@ function GroceryItemComponent({
 
       {/* Decoration a phone's row has no room for. */}
       <IngredientIcon
+        placeholder
         className={`max-sm:hidden ${grocery.isDone ? "opacity-50" : ""}`}
         ingredientId={grocery.ingredientId ?? recurringGrocery?.ingredientId}
       />
@@ -108,6 +110,8 @@ function GroceryItemComponent({
           {recurringGrocery && (
             <RecurrencePill className="mt-0.5" recurringGrocery={recurringGrocery} />
           )}
+
+          <PantryMark groceries={[grocery]} />
         </span>
         <GroceryPrice line={lineOf(grocery)} />
       </button>

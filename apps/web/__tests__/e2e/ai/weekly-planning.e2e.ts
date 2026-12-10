@@ -45,10 +45,15 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
   await expect(page.getByText("Menu accepted", { exact: true })).toBeVisible();
   await expect(dinnerCard.getByRole("button", { name: "More servings" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add recipe", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Preview grocery changes" }).click();
+  // Weekly planning hands over to the grocery list, which shows the changes before any is made.
+  await page.getByRole("link", { name: "Update groceries", exact: true }).click();
+  await expect(page).toHaveURL(/\/groceries\?week=\d{4}-\d{2}-\d{2}$/);
   await expect(page.getByText(/Amount unspecified: flour/)).toBeVisible();
   await page.getByRole("button", { name: "Apply grocery changes" }).click();
   await expect(page.getByText("Grocery changes applied.")).toBeVisible();
+  await expect(page.getByTestId("grocery-row").filter({ hasText: "flour" })).toBeVisible();
   await page.getByRole("button", { name: "Preview grocery changes" }).click();
   await expect(page.getByText("No grocery changes needed.")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByTestId("weekly-reconciliation")).toHaveCount(0);
 });

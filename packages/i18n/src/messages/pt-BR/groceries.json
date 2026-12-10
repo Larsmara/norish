@@ -20,7 +20,8 @@
   },
   "item": {
     "unnamedItem": "Item sem nome",
-    "items": "{count, plural, =0 {Nenhum item} one {# item} other {# itens}}"
+    "items": "{count, plural, =0 {Nenhum item} one {# item} other {# itens}}",
+    "inPantry": "Na despensa"
   },
   "store": {
     "unsorted": "Sem classificação",

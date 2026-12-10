@@ -20,7 +20,8 @@
   },
   "item": {
     "unnamedItem": "Article sans nom",
-    "items": "{count, plural, =0 {Aucun article} one {# article} other {# articles}}"
+    "items": "{count, plural, =0 {Aucun article} one {# article} other {# articles}}",
+    "inPantry": "Dans le garde-manger"
   },
   "store": {
     "unsorted": "Non trié",

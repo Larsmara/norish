@@ -39,6 +39,23 @@ export interface ShoppingListStore {
 }
 
 /**
+ * Whether the Pantry keeps the food of any of these groceries. Presence only: the Pantry holds no
+ * amounts, so this never says there is enough.
+ */
+export function inPantry(
+  pantry: readonly PantryIngredientDto[],
+  groceries: readonly { name?: string | null; ingredientId?: string | null }[]
+): boolean {
+  return groceries.some(
+    (grocery) =>
+      pantryIngredientFor(pantry, {
+        ingredientId: grocery.ingredientId,
+        ingredientName: grocery.name,
+      }) !== null
+  );
+}
+
+/**
  * The open groceries as the grouped list shows them, Store by Store in the household's order with
  * unsorted lines last, so every reader of the list buys the same quantities.
  */
@@ -90,12 +107,9 @@ export function buildShoppingList({
           amount: group.hasUnknownAmount ? null : group.totalAmount,
           unit: group.displayUnit,
           aisle: group.aisleId ? (aisleNames.get(group.aisleId) ?? null) : null,
-          inPantry: group.sources.some(
-            ({ grocery }) =>
-              pantryIngredientFor(pantry, {
-                ingredientId: grocery.ingredientId,
-                ingredientName: grocery.name,
-              }) !== null
+          inPantry: inPantry(
+            pantry,
+            group.sources.map(({ grocery }) => grocery)
           ),
           lines: group.sources.map(({ grocery, recipeName }) => ({
             groceryId: grocery.id,

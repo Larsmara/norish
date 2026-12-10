@@ -26,6 +26,10 @@ vi.mock("@/features/groceries/components/panels/edit-grocery-panel", () => ({
 vi.mock("@/features/groceries/components/stores/store-manager-panel", () => ({
   StoreManagerPanel: () => null,
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@norish/shared-react/groceries", async (importOriginal) => ({
   ...(await importOriginal()),
   useGroceriesMutations: () => ({}),
@@ -48,6 +52,7 @@ vi.mock("@norish/shared-react/trpc", () => {
   });
   const trpc = {
     groceries: { list: read("groceries.list") },
+    pantry: { list: read("pantry.list") },
     stores: { list: read("stores.list"), aisleLinks: read("stores.aisleLinks") },
   };
 

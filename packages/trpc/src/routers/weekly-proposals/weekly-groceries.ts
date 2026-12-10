@@ -112,12 +112,7 @@ export async function previewWeeklyGroceries(ctx: Actor, weekStart: string) {
   });
 }
 
-export async function reconcileWeeklyGroceriesData(
-  ctx: Actor,
-  weekStart: string,
-  token: string,
-  excluded: string[]
-) {
+export async function reconcileWeeklyGroceriesData(ctx: Actor, weekStart: string, token: string) {
   const scope = { householdId: ctx.householdId, weekStart };
   const { source, desired } = await prepare(scope);
   const result = await writeResolved(
@@ -142,14 +137,7 @@ export async function reconcileWeeklyGroceriesData(
           ingredientAliasId: aliases[i]?.aliasId ?? null,
         }));
         const resolvedPlan = await weeklyGroceryPlan(scope, resolved, tx);
-        return applyWeeklyGroceryPlan(
-          scope,
-          ctx.user.id,
-          resolved,
-          resolvedPlan.token,
-          excluded,
-          tx
-        );
+        return applyWeeklyGroceryPlan(scope, ctx.user.id, resolved, resolvedPlan.token, tx);
       })
   );
   if (!result) throw conflict();
