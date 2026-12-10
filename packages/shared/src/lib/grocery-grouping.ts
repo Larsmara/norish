@@ -1,14 +1,17 @@
 import type { UnitsMap } from "@norish/config/zod/server-config";
 import type { GroceryDto } from "@norish/shared/contracts";
 
+import type { UnitId } from "./units";
 import { stripBracketed } from "./helpers";
 import { storedUnit } from "./ingredient-line";
 import { foldUnitWord } from "./unit-localization";
+import { resolveUnit } from "./units";
 
 /**
- * Client-side grocery grouping for combining identical ingredients in store view.
- * A group is one name measured one way, within one store and one aisle, so the
- * amounts under it always add up to something the shopper asked for.
+ * Grocery grouping for combining one food's lines, which the store view and the
+ * server's shopping list share. A group is one food measured in units that add
+ * up, within one store and one aisle, so the amounts under it always add up to
+ * something the shopper asked for.
  */
 
 /**
@@ -31,6 +34,83 @@ export function normalizeUnitForGrouping(unit: string | null, customUnits: Units
   if (!id) return "";
 
   return Object.hasOwn(customUnits, id) ? id : foldUnitWord(id);
+}
+
+/**
+ * The units whose amounts add up across each other: metric weights, and metric
+ * volumes with the spoons. Cups, ounces and counts only add to their own unit.
+ */
+const CONVERTIBLE: ReadonlySet<UnitId> = new Set([
+  "milligram",
+  "gram",
+  "kilogram",
+  "milliliter",
+  "centiliter",
+  "deciliter",
+  "liter",
+  "teaspoon",
+  "tablespoon",
+]);
+
+function convertible(normalizedUnit: string) {
+  // A lone "t" may have been a "T", a tablespoon, before it was folded.
+  const unit = normalizedUnit === "t" ? null : resolveUnit(normalizedUnit);
+
+  return unit && CONVERTIBLE.has(unit.id) ? unit : null;
+}
+
+/**
+ * Amounts in one family of units as one total: in their own unit where they
+ * share it, else in grams or millilitres, kilograms or litres from a thousand.
+ */
+function totalOf(parts: ReadonlyArray<{ amount: number; unit: string }>): {
+  amount: number;
+  unit: string;
+} {
+  const rounded = (amount: number) => Number(amount.toFixed(3));
+  const first = parts[0]!.unit;
+
+  if (parts.every((part) => part.unit === first)) {
+    return { amount: rounded(parts.reduce((sum, part) => sum + part.amount, 0)), unit: first };
+  }
+  const base = parts.reduce(
+    (sum, part) => sum + part.amount * convertible(part.unit)!.magnitude,
+    0
+  );
+  const mass = convertible(first)!.family === "mass";
+
+  if (base >= 1000) return { amount: rounded(base / 1000), unit: mass ? "kg" : "liter" };
+
+  return { amount: rounded(base), unit: mass ? "gram" : "milliliter" };
+}
+
+/**
+ * Which food each line is, as groups compare it: its Ingredient, so two
+ * spellings of one food are one group. A name qualified after a comma ("linser,
+ * røde") is a variant its Ingredient may not tell apart, and is only grouped
+ * with the same words. A line with no Ingredient yet joins the one its name
+ * has, where the name has only one.
+ */
+function foodKeys(groceries: readonly GroceryDto[]): (grocery: GroceryDto) => string {
+  const qualified = (name: string) => name.includes(",");
+  const idsByName = new Map<string, Set<string>>();
+
+  for (const { name, ingredientId } of groceries) {
+    const normalized = normalizeIngredientNameForGrouping(name);
+
+    if (!ingredientId) continue;
+    idsByName.set(normalized, (idsByName.get(normalized) ?? new Set()).add(ingredientId));
+  }
+
+  return ({ name, ingredientId }) => {
+    const normalized = normalizeIngredientNameForGrouping(name);
+
+    if (qualified(normalized)) return `name:${normalized}`;
+    if (ingredientId) return `food:${ingredientId}`;
+    const ids = idsByName.get(normalized);
+
+    return ids?.size === 1 ? `food:${[...ids][0]}` : `name:${normalized}`;
+  };
 }
 
 /**
@@ -72,15 +152,15 @@ export interface GroceryGroup {
 const noAisle = (): string | null => null;
 
 /**
- * Group groceries by exact normalized name and unit within each store — and
- * within each aisle: a group never straddles aisles, so "kip" filed in Vlees
- * and "kip (diepvries)" filed in Diepvries are two groups even though they
- * fold to one grouping name (ADR-0031). `aisleOf` answers with the aisle a
- * Store files a grocery's own name under, or null.
+ * Group groceries by food (`foodKeys`) and unit within each store — and within
+ * each aisle: a group never straddles aisles, so "kip" filed in Vlees and "kip
+ * (diepvries)" filed in Diepvries are two groups (ADR-0031). `aisleOf` answers
+ * with the aisle a Store files a grocery's food under, or null.
  *
  * The unit is part of what makes a group because a group states one total:
  * 300 g heavy cream and a heavy cream with no measure are two things to buy,
- * and "301 g" is a quantity neither line asked for.
+ * and "301 g" is a quantity neither line asked for. Units that convert into
+ * each other are one measure: 500 g and 1 kg are 1.5 kg.
  */
 export function groupGroceriesByIngredient(
   groceries: GroceryDto[],
@@ -102,13 +182,14 @@ export function groupGroceriesByIngredient(
   const result = new Map<string | null, GroceryGroup[]>();
 
   for (const [storeId, storeItems] of storeGroceries) {
-    // Group by exact normalized name and unit, per aisle
+    // Group by food and measure, per aisle
+    const foodKeyOf = foodKeys(storeItems);
     const nameGroups = new Map<
       string,
       {
         aisleId: string | null;
-        normalizedName: string;
-        normalizedUnit: string;
+        food: string;
+        measure: string;
         items: GroceryDto[];
       }
     >();
@@ -122,27 +203,31 @@ export function groupGroceriesByIngredient(
       // nothing at all are not.
       const normalizedUnit = normalizeUnitForGrouping(grocery.unit, customUnits);
       const unknown = grocery.recipeIngredientId != null && shownAmount(grocery) == null;
-      const key = `${aisleId ?? ""}|${normalizedName}|${normalizedUnit}${unknown ? "|unknown" : ""}`;
+      const food = foodKeyOf(grocery);
+      const measure = convertible(normalizedUnit)?.family ?? normalizedUnit;
+      const key = `${aisleId ?? ""}|${food}|${measure}${unknown ? "|unknown" : ""}`;
 
       if (!nameGroups.has(key)) {
-        nameGroups.set(key, { aisleId, normalizedName, normalizedUnit, items: [] });
+        nameGroups.set(key, { aisleId, food, measure, items: [] });
       }
       nameGroups.get(key)!.items.push(grocery);
     }
 
     const groups: GroceryGroup[] = [];
 
-    for (const { aisleId, normalizedName, normalizedUnit, items } of nameGroups.values()) {
+    for (const { aisleId, food, measure, items } of nameGroups.values()) {
       const sortedItems = [...items].sort(bySortOrder);
 
-      // One unit, so one total; a line that states no amount stands for one of
-      // whatever its group counts.
+      // One measure, so one total; a line that states no amount stands for one
+      // of whatever its group counts.
       const hasUnknownAmount = sortedItems.some(
         (g) => g.recipeIngredientId != null && shownAmount(g) == null
       );
-      const totalAmount = sortedItems.reduce(
-        (sum, g) => sum + (shownAmount(g) ?? (hasUnknownAmount ? 0 : 1)),
-        0
+      const { amount: totalAmount, unit: normalizedUnit } = totalOf(
+        sortedItems.map((g) => ({
+          amount: shownAmount(g) ?? (hasUnknownAmount ? 0 : 1),
+          unit: normalizeUnitForGrouping(g.unit, customUnits),
+        }))
       );
       const displayUnit = normalizedUnit || null;
 
@@ -158,11 +243,12 @@ export function groupGroceriesByIngredient(
       }
 
       const displayName = getDisplayName(firstItem.name);
+      const normalizedName = normalizeIngredientNameForGrouping(firstItem.name);
 
       const allDone = sortedItems.every((g) => g.isDone);
       const anyDone = sortedItems.some((g) => g.isDone);
 
-      const groupKey = `${storeId ?? "unsorted"}|${aisleId ?? ""}|${normalizedName}|${normalizedUnit || "count"}${hasUnknownAmount ? "|unknown" : ""}`;
+      const groupKey = `${storeId ?? "unsorted"}|${aisleId ?? ""}|${food}|${measure || "count"}${hasUnknownAmount ? "|unknown" : ""}`;
 
       groups.push({
         groupKey,

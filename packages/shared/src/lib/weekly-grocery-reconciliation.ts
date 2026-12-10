@@ -30,9 +30,19 @@ function same(a: WeeklyRequirement, b: WeeklyRequirement) {
   return a.name === b.name && a.unit === b.unit && a.amount === b.amount;
 }
 
+/** The dinner's recipe line a requirement comes from: its key without the food's position. */
+function lineOf(key: string) {
+  return key.split(":", 2).join(":");
+}
+
 /** No automatic changes to completed, deleted or edited rows. Report changed
  * requirements for those rows explicitly rather than guessing what was purchased.
  * Unchanged requirements are no-ops even if their groceries have disappeared.
+ *
+ * A line may come to name other foods than when it was applied, which moves its
+ * requirements between keys. Where the household has acted on any of them, none
+ * of that line's rows is changed: a new key must not bring back what was bought
+ * or removed under an old one, nor may the rest be dropped.
  */
 export function reconcileWeeklyGroceries(
   desired: readonly WeeklyRequirement[],
@@ -43,23 +53,47 @@ export function reconcileWeeklyGroceries(
   const nextByKey = new Map(desired.map((row) => [row.key, row]));
   const currentById = new Map(groceries.map((row) => [row.id, row]));
   const changes: ReconciliationChange[] = [];
+  const untouched = (previous: AppliedRequirement) => {
+    const row = previous.groceryId && currentById.get(previous.groceryId);
+
+    return Boolean(row && !row.isDone && row.version === previous.version);
+  };
+  const desiredLines = new Set(desired.map((row) => lineOf(row.key)));
+  // Lines still wanted whose keys moved, by the first of their rows the household acted on.
+  const moved = new Set(
+    [
+      ...desired.filter((row) => !previousByKey.has(row.key)).map((row) => row.key),
+      ...applied
+        .map((row) => row.requirement.key)
+        .filter((key) => !nextByKey.has(key) && desiredLines.has(lineOf(key))),
+    ].map(lineOf)
+  );
+  const held = new Map<string, AppliedRequirement>();
+
+  for (const previous of applied) {
+    const line = lineOf(previous.requirement.key);
+
+    if (moved.has(line) && !held.has(line) && !untouched(previous)) held.set(line, previous);
+  }
 
   for (const next of desired) {
     const previous = previousByKey.get(next.key);
-    if (!previous) changes.push({ kind: "add", next });
-    else if (!same(previous.requirement, next)) {
-      const row = previous.groceryId && currentById.get(previous.groceryId);
-      if (row && !row.isDone && row.version === previous.version)
-        changes.push({ kind: "update", previous, next });
+    const holding = held.get(lineOf(next.key));
+
+    if (!previous) {
+      if (holding) changes.push({ kind: "preserve", previous: holding, next });
+      else changes.push({ kind: "add", next });
+    } else if (!same(previous.requirement, next)) {
+      if (!holding && untouched(previous)) changes.push({ kind: "update", previous, next });
       else changes.push({ kind: "preserve", previous, next });
     }
   }
 
   for (const previous of applied) {
-    if (nextByKey.has(previous.requirement.key)) continue;
-    const row = previous.groceryId && currentById.get(previous.groceryId);
-    if (row && !row.isDone && row.version === previous.version)
-      changes.push({ kind: "remove", previous });
+    const { key } = previous.requirement;
+
+    if (nextByKey.has(key)) continue;
+    if (!held.has(lineOf(key)) && untouched(previous)) changes.push({ kind: "remove", previous });
     else changes.push({ kind: "preserve", previous, next: null });
   }
 

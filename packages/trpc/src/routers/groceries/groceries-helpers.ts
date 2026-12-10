@@ -27,12 +27,15 @@ import {
   updateGroceries,
 } from "@norish/db";
 import { withTransaction } from "@norish/db/drizzle";
+import { listAisleLinksByStoreIds, listInheritedAisleLinks } from "@norish/db/repositories/aisles";
+import { listPantryIngredientsByHousehold } from "@norish/db/repositories/pantry";
 import {
   listRecurringGroceriesByHousehold,
   ownRecurringGroceryExists,
 } from "@norish/db/repositories/recurring-groceries";
 import {
   findBestIngredientStorePreference,
+  listStoresByHousehold,
   upsertIngredientStorePreference,
 } from "@norish/db/repositories/stores";
 import { weeklyGroceryIds } from "@norish/db/repositories/weekly-groceries";
@@ -49,6 +52,7 @@ import { AssignGroceryToStoreInputSchema } from "@norish/shared/contracts/zod";
 import { normalizeUnitForGrouping } from "@norish/shared/lib/grocery-grouping";
 import { mergeGroceryNames } from "@norish/shared/lib/grocery-names";
 import { parseEditedGroceryLine, storedUnit } from "@norish/shared/lib/ingredient-line";
+import { buildShoppingList } from "@norish/shared/lib/shopping-list";
 
 import { afterCommit } from "../../after-commit";
 import { noticeGroceries } from "../stores/pricing";
@@ -157,6 +161,31 @@ export async function listGroceryNamesData(ctx: GroceryProcedureContext) {
   log.debug({ userId: ctx.user.id }, "Listing grocery names");
 
   return mergeGroceryNames(await listGroceryNames(ctx.householdId));
+}
+
+/** What there is to buy, grouped as the list groups it (`buildShoppingList`). */
+export async function shoppingListData(ctx: GroceryProcedureContext) {
+  const [{ groceries, recipeMap }, stores, pantry, units] = await Promise.all([
+    listGroceriesData(ctx),
+    listStoresByHousehold(ctx.householdId),
+    listPantryIngredientsByHousehold(ctx.householdId),
+    getUnits(),
+  ]);
+  const storeIds = stores.map((store) => store.id);
+  const [own, inherited] = await Promise.all([
+    listAisleLinksByStoreIds(storeIds),
+    listInheritedAisleLinks(storeIds, ctx.householdId),
+  ]);
+
+  return buildShoppingList({
+    groceries,
+    stores,
+    aisleLinks: [...own, ...inherited],
+    pantry,
+    units,
+    recipeNameOf: (grocery) =>
+      (grocery.recipeIngredientId && recipeMap[grocery.recipeIngredientId]?.recipeName) || null,
+  });
 }
 
 export async function listGroceriesData(ctx: GroceryProcedureContext) {
