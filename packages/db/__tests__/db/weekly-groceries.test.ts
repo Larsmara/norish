@@ -121,7 +121,7 @@ describe("weekly grocery persistence", () => {
     );
     expect(await apply(changed, stale.token)).toBeNull();
     const fresh = await preview(changed);
-    expect(fresh.changes.map((change) => change.kind)).toEqual(["preserve"]);
+    expect(fresh.changes.map((change) => change.kind)).toEqual(["conflict"]);
     await apply(changed, fresh.token);
     expect(await getGroceriesByIds([row.id], scope.householdId)).toMatchObject([
       { amount: 123, isDone: true },

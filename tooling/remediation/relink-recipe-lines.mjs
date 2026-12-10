@@ -2,112 +2,211 @@
 // v0.28.0-beta-dinner.4. Saving a recipe keeps the Ingredient of a line whose text is unchanged,
 // so these links do not correct themselves. See README.md beside this file.
 //
-//   preview <recipeId>...    what each line points at, and what it would read as now (writes nothing)
-//   apply <lineId>...        read the named lines again, as if just typed
-//   restore '<json>'         put back the links an `apply` printed
+//   preview <recipeId>...        what would change, ending in a PLAN record (writes nothing)
+//   apply '<plan>' <lineId>...   make the chosen lines' changes exactly as the plan shows them
+//   restore '<undo>' [lineId]... put back what an apply changed
+//
+// apply and restore are all or nothing: if any chosen line no longer is as the record says, no line
+// is written. Neither creates an Ingredient.
 import { withTransaction } from "@norish/db/drizzle";
 import {
   findIngredientNamesByIds,
   findRecipeLineAliases,
 } from "@norish/db/repositories/ingredient-aliases";
-import { findLinesNamingAFood, repointLines } from "@norish/db/repositories/ingredient-cleanup";
-import { resolveAgain } from "@norish/shared-server/ingredients/resolve-again";
+import {
+  findLinesNamingAFood,
+  lockStoredLinesTx,
+  repointLines,
+} from "@norish/db/repositories/ingredient-cleanup";
 import { knownLineFoods } from "@norish/shared-server/ingredients/resolver";
 import { lineMeaning } from "@norish/shared/lib/ingredient-text";
 
-const [command, ...args] = process.argv.slice(2);
+const USAGE =
+  "Usage: preview <recipeId>... | apply '<plan>' <lineId>... | restore '<undo>' [lineId]...";
 
-const textOf = (line) => lineMeaning({ text: line.name ?? "", amount: line.amount });
-const linksOf = async (ids) => await findRecipeLineAliases(ids, null);
+/** What a line would be stored as if read now, or null where the catalogue lacks its food. */
+async function readNow(line) {
+  const text = lineMeaning({ text: line.name ?? "", amount: line.amount });
+  const [read] = text ? await knownLineFoods([text], line.householdId) : [null];
 
-async function namesOf(householdId, foods) {
-  const ids = foods.map((food) => food.ingredientId);
-  const names = await findIngredientNamesByIds(householdId, ids);
-
-  return ids.map((id) => names.get(id) ?? id);
+  return read
+    ? {
+        aliasIds: read.foods.map((food) => food.aliasId),
+        joined: read.joined,
+        ingredientIds: read.foods.map((food) => food.ingredientId),
+      }
+    : null;
 }
 
-async function describe(line, link) {
-  return (await namesOf(line.householdId, link?.foods ?? [])).join(
-    link?.joined === "alternatives" ? " | " : " + "
-  );
+const sameLinks = (a, b) => a.joined === b.joined && a.aliasIds.join() === b.aliasIds.join();
+const linksOf = ({ aliasIds, joined }) => ({ aliasIds, joined });
+
+async function namesOf(householdId, ingredientIds, joined) {
+  const names = await findIngredientNamesByIds(householdId, ingredientIds);
+
+  return ingredientIds
+    .map((id) => names.get(id) ?? id)
+    .join(joined === "alternatives" ? " | " : " + ");
 }
 
-async function preview(recipeIds) {
+export async function preview(recipeIds, log = console.log) {
   const lines = await findLinesNamingAFood();
-  const links = await linksOf(lines.map((line) => line.id));
+  const stored = await findRecipeLineAliases(
+    lines.map((line) => line.id),
+    null
+  );
+  const plan = [];
+  const manual = [];
 
   for (const recipeId of recipeIds) {
-    const own = lines.filter((line) => links.get(line.id)?.recipeId === recipeId);
+    const own = lines.filter((line) => stored.get(line.id)?.recipeId === recipeId);
 
-    console.log(`\nRecipe ${recipeId}: ${own.length} lines naming a food`);
+    log(`\nRecipe ${recipeId}: ${own.length} lines naming a food`);
 
     for (const line of own) {
-      const link = links.get(line.id);
-      const [read] = await knownLineFoods(
-        [{ text: textOf(line), measured: line.amount != null }],
-        line.householdId
+      const { foods, joined } = stored.get(line.id);
+      const before = { aliasIds: foods.map((food) => food.aliasId), joined };
+      const read = await readNow(line);
+      const from = await namesOf(
+        line.householdId,
+        foods.map((food) => food.ingredientId),
+        joined
       );
-      const same =
-        read &&
-        read.joined === link.joined &&
-        read.foods.map((food) => food.ingredientId).join() ===
-          link.foods.map((food) => food.ingredientId).join();
 
-      if (same) continue;
+      if (!read) {
+        manual.push(line.id);
+        log(`  MANUAL  ${line.id}  "${line.name}": ${from}  ->  not in the catalogue`);
+      } else if (!sameLinks(before, read)) {
+        const to = await namesOf(line.householdId, read.ingredientIds, read.joined);
 
-      const now = read ? await describe(line, read) : "(a food the catalogue does not have yet)";
-
-      console.log(`  ${line.id}  "${line.name}": ${await describe(line, link)}  ->  ${now}`);
+        plan.push({
+          id: line.id,
+          name: line.name,
+          amount: line.amount,
+          before,
+          after: linksOf(read),
+          from,
+          to,
+        });
+        log(`  CHANGE  ${line.id}  "${line.name}": ${from}  ->  ${to}`);
+      }
     }
   }
+
+  log(`\n${plan.length} lines can be changed, ${manual.length} need manual attention.`);
+  log(`PLAN ${JSON.stringify({ lines: plan })}`);
+
+  return { lines: plan, manual };
 }
 
-async function apply(lineIds) {
-  const wanted = new Set(lineIds);
-  const lines = (await findLinesNamingAFood()).filter((line) => wanted.has(line.id));
+/** The record's entries for the chosen ids, each once; every id must be in it. */
+function chosen(record, lineIds) {
+  const { lines } = JSON.parse(record.replace(/^\s*(PLAN|UNDO)\s+/, ""));
+  const byId = new Map(lines.map((line) => [line.id, line]));
+  const ids = [...new Set(lineIds.length > 0 ? lineIds : byId.keys())];
+  const missing = ids.filter((id) => !byId.has(id));
 
-  if (lines.length !== wanted.size) {
-    throw new Error(`Found ${lines.length} of ${wanted.size} lines; nothing was changed.`);
+  if (missing.length > 0) {
+    throw new Error(`Not in this record: ${missing.join(", ")}. Nothing was changed.`);
   }
 
-  const before = await linksOf(lineIds);
-  const undo = lines.map((line) => ({
-    id: line.id,
-    aliasIds: before.get(line.id).foods.map((food) => food.aliasId),
-    joined: before.get(line.id).joined,
-  }));
+  return ids.map((id) => byId.get(id));
+}
 
-  // Printed before the write, so an interrupted run can still be undone.
-  console.log(`To undo:\n${JSON.stringify(undo)}\n`);
-
-  const written = await resolveAgain({ lines, groceries: [], recurring: [] }, "person", {
-    refine: true,
-  });
-  const after = await linksOf(lineIds);
-
-  for (const line of lines) {
-    console.log(
-      `  "${line.name}": ${await describe(line, before.get(line.id))}  ->  ${await describe(line, after.get(line.id))}`
+/**
+ * In one transaction, with the lines locked: check that each still has the text and the links the
+ * record expects, then write its new ones. `check` answers why a line may not be written, or null.
+ */
+async function rewrite(entries, expected, written, check, beforeCommit) {
+  await withTransaction(async (tx) => {
+    const stored = new Map(
+      (
+        await lockStoredLinesTx(
+          tx,
+          entries.map((entry) => entry.id)
+        )
+      ).map((line) => [line.id, line])
     );
+    const refused = [];
+
+    for (const entry of entries) {
+      const line = stored.get(entry.id);
+      const why = !line
+        ? "the line no longer exists"
+        : line.name !== entry.name || Number(line.amount) !== Number(entry.amount)
+          ? "its text or amount was edited"
+          : !sameLinks(line, entry[expected])
+            ? "its ingredients are not what the record expects"
+            : await check(line, entry);
+
+      if (why) refused.push(`  ${entry.id} "${entry.name}": ${why}`);
+    }
+
+    if (refused.length > 0) {
+      throw new Error(`Refused; nothing was changed.\n${refused.join("\n")}`);
+    }
+
+    beforeCommit?.();
+    await repointLines(
+      tx,
+      entries.map((entry) => ({ id: entry.id, ...entry[written] }))
+    );
+  });
+}
+
+export async function apply(plan, lineIds, log = console.log) {
+  if (lineIds.length === 0) throw new Error(USAGE);
+  const entries = chosen(plan, lineIds);
+  const undo = {
+    lines: entries.map(({ id, name, amount, before, after }) => ({
+      id,
+      name,
+      amount,
+      before,
+      after,
+    })),
+  };
+
+  await rewrite(
+    entries,
+    "before",
+    "after",
+    async (line, entry) => {
+      const read = await readNow(line);
+
+      return read && sameLinks(read, entry.after)
+        ? null
+        : "it now reads differently from the preview; run preview again";
+    },
+    // Printed before the write, so a run interrupted at the commit can still be undone.
+    () => log(`UNDO ${JSON.stringify(undo)}`)
+  );
+
+  for (const entry of entries) log(`  "${entry.name}": ${entry.from}  ->  ${entry.to}`);
+  log(`APPLIED ${entries.length} lines.`);
+
+  return undo;
+}
+
+export async function restore(undo, lineIds = [], log = console.log) {
+  const entries = chosen(undo, lineIds);
+
+  await rewrite(entries, "after", "before", async () => null);
+  log(`RESTORED ${entries.length} lines.`);
+}
+
+// Run when piped into node as the README does; imported (by its test), it only exports.
+if (process.argv[1] === "-") {
+  const [command, ...args] = process.argv.slice(2);
+
+  try {
+    if (command === "preview" && args.length > 0) await preview(args);
+    else if (command === "apply" && args.length > 1) await apply(args[0], args.slice(1));
+    else if (command === "restore" && args.length > 0) await restore(args[0], args.slice(1));
+    else throw new Error(USAGE);
+    process.exit(0);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
   }
-  console.log(`\n${written} of ${lines.length} lines changed.`);
-}
-
-async function restore(json) {
-  const undo = JSON.parse(json);
-
-  await withTransaction((tx) => repointLines(tx, undo));
-  console.log(`${undo.length} lines restored.`);
-}
-
-try {
-  if (command === "preview" && args.length > 0) await preview(args);
-  else if (command === "apply" && args.length > 0) await apply(args);
-  else if (command === "restore" && args.length === 1) await restore(args[0]);
-  else throw new Error("Usage: preview <recipeId>... | apply <lineId>... | restore '<json>'");
-  process.exit(0);
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
 }

@@ -50,9 +50,25 @@
     "add": "Legg til",
     "update": "Oppdater",
     "remove": "Fjern",
-    "preserve": "Behold for gjennomgang",
     "pantry": "I matlageret",
-    "protected": "Endrede, fullførte eller slettede varer overskrives ikke. Gjennomgå endrede behov manuelt.",
+    "onlyConflicts": "Ingenting kan oppdateres automatisk.",
+    "conflicts": "Må sjekkes",
+    "conflictsHint": "Norish har ikke endret disse. Sjekk handlelisten og gjør endringen selv.",
+    "issue": {
+      "not_added": "Ikke lagt til",
+      "no_longer_needed": "Ikke lenger i oppskriftene",
+      "changed": "Endret i oppskriftene"
+    },
+    "cause": {
+      "bought": "Hvorfor: {name} er allerede merket som kjøpt.",
+      "edited": "Hvorfor: {name} er redigert på handlelisten.",
+      "removed": "Hvorfor: {name} er fjernet fra handlelisten."
+    },
+    "action": {
+      "not_added": "Legg den til selv hvis du fortsatt trenger den.",
+      "no_longer_needed": "Fjern den fra handlelisten hvis du ikke trenger den.",
+      "changed": "Sjekk handlelisten, og juster den eller legg til det som mangler."
+    },
     "unchanged": "Ingen endringer nødvendig.",
     "error": "Kunne ikke oppdatere handlelisten. Forhåndsvis på nytt.",
     "success": "Handlelisten er oppdatert.",

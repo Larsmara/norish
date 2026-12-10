@@ -139,6 +139,7 @@ export interface GroceryGroup {
   storeId: string | null;
   /** The aisle its Store files the group's name under, or null: groups are per aisle per Store (ADR-0031). */
   aisleId: string | null;
+  /** What its open sources still ask for; with none open, what they all asked for. */
   totalAmount: number;
   /** An unspecified recipe quantity is not a numerical count. */
   hasUnknownAmount?: boolean;
@@ -219,12 +220,14 @@ export function groupGroceriesByIngredient(
       const sortedItems = [...items].sort(bySortOrder);
 
       // One measure, so one total; a line that states no amount stands for one
-      // of whatever its group counts.
+      // of whatever its group counts. The total is what is still to buy, or,
+      // once all of it is bought, what was.
       const hasUnknownAmount = sortedItems.some(
         (g) => g.recipeIngredientId != null && shownAmount(g) == null
       );
+      const open = sortedItems.filter((g) => !g.isDone);
       const { amount: totalAmount, unit: normalizedUnit } = totalOf(
-        sortedItems.map((g) => ({
+        (open.length > 0 ? open : sortedItems).map((g) => ({
           amount: shownAmount(g) ?? (hasUnknownAmount ? 0 : 1),
           unit: normalizeUnitForGrouping(g.unit, customUnits),
         }))

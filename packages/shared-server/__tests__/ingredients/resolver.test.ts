@@ -898,30 +898,56 @@ describe("ingredient resolver", () => {
         { joined: null, ingredientId: onions },
         // The first piece is the line's food, new or not; the known ones after it join it.
         { joined: "together", foods: [{ name: "kippendijfilet" }, ...both] },
-        // Every line here is measured, so a single word after one comma describes the food.
-        { joined: null, foods: [{ name: "kippendijfilet" }] },
+        { joined: "together", foods: [{ name: "kippendijfilet" }, both[0]] },
       ]);
     });
 
-    it("reads the words after a measured line's one comma as its description, not another food", async () => {
-      const kraft = await food("kraft", "nb");
+    it("keeps every food a comma line names, whether or not it has an amount", async () => {
+      const ids = Object.fromEntries(
+        await Promise.all(
+          ["salt", "pepper", "olive oil", "butter", "tomatoes", "basil", "onion", "garlic"].map(
+            async (name) => [name, await food(name, "en")] as const
+          )
+        )
+      );
+      const lines = [
+        ["salt", "pepper"],
+        ["olive oil", "butter"],
+        ["tomatoes", "basil"],
+        ["onion", "garlic"],
+      ];
+      const both = lines.map((names) => ({
+        joined: "together",
+        foods: names.map((name) => ({ ingredientId: ids[name] })),
+      }));
+
+      // `saved` gives every line an amount.
+      expect(await saved(lines.map((names) => names.join(", ")))).toMatchObject(both);
+      expect(
+        await resolveLineFoods(
+          lines.map((names) => names.join(", ")),
+          { userId, householdId: testHouseholdOf(userId) }
+        )
+      ).toMatchObject(both);
+    });
+
+    it("splits no Norwegian description by its inflection, and joins what is listed", async () => {
+      const lentils = await food("linser", "nb");
       const persille = await food("persille", "nb");
       const peach = await food("fersken", "nb");
       const salt = await food("salt", "nb");
       const pepper = await food("pepper", "nb");
 
-      await food("kylling", "nb");
-
       expect(
         await saved([
-          "Kraft, kylling",
+          "Linser, røde, ferske",
           "Persille, fersk",
           "Salt og pepper",
           "Pepper, salt og persille",
           "Fersken",
         ])
       ).toMatchObject([
-        { joined: null, ingredientId: kraft, ingredientName: "Kraft, kylling" },
+        { joined: null, ingredientId: lentils, ingredientName: "Linser, røde, ferske" },
         { joined: null, ingredientId: persille },
         { joined: "together", foods: [{ ingredientId: salt }, { ingredientId: pepper }] },
         {
@@ -932,17 +958,21 @@ describe("ingredient resolver", () => {
       ]);
     });
 
-    it("never guesses a plural ending onto the words after a comma, measured or not", async () => {
+    it("guesses a plural onto the words after a comma only in the found food's language", async () => {
       const persille = await food("persille", "nb");
       const peach = await food("fersken", "nb");
+      const salt = await food("salt", "en");
+      const capers = await food("capers", "en");
       const actor = { userId, householdId: testHouseholdOf(userId) };
-      const [fresh, whole] = await resolveLineFoods(
-        ["Persille, fersk", "Persille, fersken"],
+      // "fersk" + German "en" is no Norwegian plural; "caper" + English "s" is an English one.
+      const [fresh, whole, singular] = await resolveLineFoods(
+        ["Persille, fersk", "Persille, fersken", "salt, caper"],
         actor
       );
 
       expect(fresh!.foods.map((one) => one.ingredientId)).toEqual([persille]);
       expect(whole!.foods.map((one) => one.ingredientId)).toEqual([persille, peach]);
+      expect(singular!.foods.map((one) => one.ingredientId)).toEqual([salt, capers]);
     });
 
     it("takes the kind of its first food a comma line names, in place of that food", async () => {

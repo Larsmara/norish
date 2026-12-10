@@ -223,11 +223,9 @@ async function reportPlanned(
     (line) => stored.get(line.lineId)!.householdId
   )) {
     const foods = await knownLineFoods(
-      held.map(({ lineId, after }) => {
-        const { amount } = stored.get(lineId)!;
-
-        return { text: lineMeaning({ text: after.name, amount }), measured: amount != null };
-      }),
+      held.map(({ lineId, after }) =>
+        lineMeaning({ text: after.name, amount: stored.get(lineId)!.amount })
+      ),
       householdId
     );
 

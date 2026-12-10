@@ -1,11 +1,16 @@
+import { readRecipe, waitForRecipe } from "../harness/recipes";
+import { callTrpc } from "../harness/trpc";
 import { seedRecipe } from "./cookbooks-support";
 import { expect, test } from "./fixture";
 
-test("weekly planning: choose dinners and save-only recipes, then accept", async ({ page }) => {
+test("weekly planning: choose dinners and save-only recipes, then accept", async ({
+  aiStack,
+  page,
+}) => {
   const dinner = `Proposal dinner ${Date.now()}`;
   const saved = `Proposal saved ${Date.now()}`;
 
-  await seedRecipe(dinner, ["flour", "salt"]);
+  const dinnerId = await seedRecipe(dinner, ["flour", "salt"]);
   await seedRecipe(saved);
   await page.goto("/weekly-planning");
   await expect(page.getByRole("heading", { name: "Weekly planning" })).toBeVisible();
@@ -48,6 +53,34 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
   await expect(page.getByTestId("grocery-row").filter({ hasText: "flour" })).toBeVisible();
   await page.getByRole("button", { name: "Preview grocery changes" }).click();
   await expect(page.getByText("No grocery changes needed.")).toBeVisible();
+
+  // A recipe change to something already bought is not made for the household, but is shown.
+  const flour = page.getByTestId("grocery-row").filter({ hasText: "flour" });
+
+  await flour.getByRole("checkbox").click();
+  await expect(flour.getByRole("checkbox")).toBeChecked();
+  const { baseURL, ownerCookies } = aiStack;
+  const recipe = (await readRecipe(baseURL, ownerCookies, dinnerId))!;
+
+  await callTrpc(baseURL, ownerCookies, "recipes.update", {
+    id: dinnerId,
+    version: recipe.version,
+    data: {
+      recipeIngredients: recipe.recipeIngredients.map((line) =>
+        line.ingredientName === "flour" ? { ...line, amount: 300, unit: "g" } : line
+      ),
+    },
+  });
+  await waitForRecipe(baseURL, ownerCookies, dinnerId, (saved) => saved.version > recipe.version);
+
+  await page.getByRole("button", { name: "Preview grocery changes" }).click();
+  const conflicts = page.getByTestId("weekly-conflicts");
+
+  await expect(conflicts.getByText("Needs your attention")).toBeVisible();
+  await expect(conflicts.getByText("Changed in the recipes")).toBeVisible();
+  await expect(conflicts.getByText("Why: flour is already marked as bought.")).toBeVisible();
+  await expect(page.getByText("Nothing can be applied automatically.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Apply grocery changes" })).toBeDisabled();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByTestId("weekly-reconciliation")).toHaveCount(0);
 });

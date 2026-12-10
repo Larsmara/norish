@@ -16,6 +16,7 @@ import {
 } from "@norish/db/schema";
 
 import { isAnyOf } from "./array-params";
+import { lockRecipeHouseholdsTx } from "./household-rows";
 import { inCatalogue } from "./household-scope";
 import {
   findGroceryRows,
@@ -175,6 +176,54 @@ async function findLines(tx: Db, lineFoods: SQL | undefined): Promise<NamingRows
     )
     .innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
     .where(lineFoods);
+}
+
+/** A recipe line's text and the spellings it is stored under, in order. */
+export interface StoredLine {
+  id: string;
+  name: string | null;
+  amount: string | null;
+  householdId: string;
+  aliasIds: string[];
+  joined: LineJoin | null;
+}
+
+/**
+ * These recipe lines as stored, their households, recipes and rows held until the commit, so a
+ * repair writes over what it compared. A line that is gone is left out.
+ */
+export async function lockStoredLinesTx(
+  tx: DbTransaction,
+  lineIds: readonly string[]
+): Promise<StoredLine[]> {
+  if (lineIds.length === 0) return [];
+  await lockRecipeHouseholdsTx(tx, { lineIds });
+  const lines = await tx
+    .select({
+      id: recipeIngredients.id,
+      name: recipeIngredients.name,
+      amount: recipeIngredients.amount,
+      householdId: recipes.householdId,
+      joined: recipeIngredients.joined,
+    })
+    .from(recipeIngredients)
+    .innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
+    .where(isAnyOf(recipeIngredients.id, lineIds, "uuid"))
+    .orderBy(recipes.id, recipeIngredients.id)
+    .for("update");
+  const foods = await tx
+    .select({
+      lineId: recipeIngredientFoods.recipeIngredientId,
+      aliasId: recipeIngredientFoods.ingredientAliasId,
+    })
+    .from(recipeIngredientFoods)
+    .where(isAnyOf(recipeIngredientFoods.recipeIngredientId, lineIds, "uuid"))
+    .orderBy(asc(recipeIngredientFoods.position));
+
+  return lines.map((line) => ({
+    ...line,
+    aliasIds: foods.filter((food) => food.lineId === line.id).map((food) => food.aliasId),
+  }));
 }
 
 /** Point recipe lines at the foods their text resolved to, over the ones they had. */

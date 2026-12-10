@@ -65,8 +65,23 @@ export const SPELLING_MOVES: ReadonlyArray<{
   { from: "en:chicken-thigh", to: null, spellings: ["chicken drumstick"] },
 ];
 
-/** 4: steak to beef steak, chicken drumstick off chicken thigh (ingredient-cleanup 52). */
-export const SEED_CORRECTIONS_VERSION = 4;
+/**
+ * Spellings the taxonomy lacks, added to the food they name. A Norwegian product written
+ * "food, kind" is otherwise two foods where the kind is a food's name too: "kylling" is chicken, so
+ * "kraft, kylling" (chicken stock) would also buy chicken. A comma text known whole is never split.
+ */
+export const SPELLING_ADDITIONS: ReadonlyArray<{
+  to: string;
+  locale: string;
+  spellings: string[];
+}> = [
+  { to: "en:chicken-broth", locale: "nb", spellings: ["kraft, kylling"] },
+  // Curly parsley, which the file has no entry for.
+  { to: "en:parsley", locale: "nb", spellings: ["kruspersille"] },
+];
+
+/** 5: "kraft, kylling" added to chicken broth, "kruspersille" to parsley. */
+export const SEED_CORRECTIONS_VERSION = 5;
 
 /** The entries with each move made where the file has its food: no other entry keeps the spelling. */
 function corrected(entries: readonly SeedEntry[]): SeedEntry[] {
@@ -81,6 +96,10 @@ function corrected(entries: readonly SeedEntry[]): SeedEntry[] {
   const moved = entries.flatMap((entry) => entry.aliases.filter((alias) => owner.has(alias.fold)));
 
   return entries.map((entry) => {
+    const added = SPELLING_ADDITIONS.filter((addition) => addition.to === entry.offId).flatMap(
+      ({ locale, spellings }) =>
+        spellings.map((text) => ({ text, fold: ingredientAliasFold(text), locale }))
+    );
     const kept = entry.aliases.filter(
       (alias) => !owner.has(alias.fold) || owner.get(alias.fold) === entry.offId
     );
@@ -91,7 +110,14 @@ function corrected(entries: readonly SeedEntry[]): SeedEntry[] {
         moved.findIndex((other) => other.fold === alias.fold) === index
     );
 
-    return { ...entry, aliases: [...kept, ...gained] };
+    return {
+      ...entry,
+      aliases: [
+        ...kept,
+        ...gained,
+        ...added.filter((alias) => !kept.some((own) => own.fold === alias.fold)),
+      ],
+    };
   });
 }
 

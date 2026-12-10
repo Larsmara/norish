@@ -23,11 +23,16 @@ export function WeeklyReconciliation({
   const plan = preview.data;
   const busy = preview.isFetching || apply.isPending;
   const failed = preview.isError || apply.isError;
-  const actionable = plan?.changes.some((change) => change.kind !== "preserve");
+  const changes = plan?.changes.filter((change) => change.kind !== "conflict") ?? [];
+  const conflicts = plan?.changes.filter((change) => change.kind === "conflict") ?? [];
   const format = (row: { name: string; amount: number | null; unit: string | null }) =>
     [row.amount === null ? t("unknown") : formatAmountUnit(row.amount, row.unit), row.name]
       .filter(Boolean)
       .join(" ");
+  const pantry = (key: string) =>
+    plan?.pantryKeys.includes(key) && (
+      <span className="text-muted ml-2 text-sm">{t("pantry")}</span>
+    );
   const refresh = () => {
     apply.reset();
     void preview.refetch();
@@ -53,32 +58,57 @@ export function WeeklyReconciliation({
       {plan && !apply.isSuccess && !failed && (
         <>
           {plan.changes.length === 0 && <p role="status">{t("unchanged")}</p>}
+          {changes.length === 0 && conflicts.length > 0 && (
+            <p role="status">{t("onlyConflicts")}</p>
+          )}
           <ul className="divide-border max-h-80 divide-y overflow-y-auto">
-            {plan.changes.map((change) => {
-              const row =
-                change.kind === "add"
-                  ? change.next
-                  : change.kind === "remove"
-                    ? change.previous.requirement
-                    : (change.next ?? change.previous.requirement);
+            {changes.map((change) => {
+              const row = change.kind === "remove" ? change.previous.requirement : change.next;
 
               return (
-                <li key={row.key} className="py-2 break-words">
+                <li key={`${change.kind}:${row.key}`} className="py-2 break-words">
                   <span className="font-medium">{t(change.kind)}: </span>
-                  {change.kind !== "add" && change.kind !== "remove" && change.next
+                  {change.kind === "update"
                     ? `${format(change.previous.requirement)} → ${format(change.next)}`
                     : format(row)}
-                  {plan.pantryKeys.includes(row.key) && (
-                    <span className="text-muted ml-2 text-sm">{t("pantry")}</span>
-                  )}
+                  {pantry(row.key)}
                 </li>
               );
             })}
           </ul>
-          {plan.changes.some((change) => change.kind === "preserve") && (
-            <p className="text-muted text-sm">{t("protected")}</p>
-          )}
         </>
+      )}
+      {/* Applying settles none of these, so they stay after it too. */}
+      {conflicts.length > 0 && !failed && (
+        <section
+          aria-labelledby="weekly-conflicts"
+          className="border-warning rounded-lg border p-3"
+          data-testid="weekly-conflicts"
+        >
+          <h3 className="font-semibold" id="weekly-conflicts">
+            {t("conflicts")}
+          </h3>
+          <p className="text-muted text-sm">{t("conflictsHint")}</p>
+          <ul className="divide-border mt-2 max-h-80 divide-y overflow-y-auto">
+            {conflicts.map((conflict) => {
+              const row = conflict.next ?? conflict.previous.requirement;
+
+              return (
+                <li key={`${conflict.issue}:${row.key}`} className="py-2 break-words">
+                  <span className="font-medium">{t(`issue.${conflict.issue}`)}: </span>
+                  {conflict.issue === "changed"
+                    ? `${format(conflict.previous.requirement)} → ${format(conflict.next)}`
+                    : format(row)}
+                  {pantry(row.key)}
+                  <p className="text-muted text-sm">
+                    {t(`cause.${conflict.cause}`, { name: conflict.blockedBy.requirement.name })}
+                  </p>
+                  <p className="text-sm">{t(`action.${conflict.issue}`)}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button isDisabled={apply.isPending} variant="tertiary" onPress={onClose}>
@@ -91,7 +121,7 @@ export function WeeklyReconciliation({
         )}
         {!apply.isSuccess && !failed && (
           <Button
-            isDisabled={busy || !plan || !actionable}
+            isDisabled={busy || !plan || changes.length === 0}
             onPress={() => plan && apply.mutate({ weekStart, token: plan.token })}
           >
             {t("apply")}

@@ -317,7 +317,7 @@ export async function applyWeeklyGroceryPlan(
           )
         );
     }
-    // Protected changes stay visible until the household resolves them manually.
+    // A conflict writes nothing: it stays in the preview until the household settles it.
   }
   const made = await createGroceries(additions, scope.householdId, tx);
   const created = new Map(made.created.map((row) => [row.id, row]));

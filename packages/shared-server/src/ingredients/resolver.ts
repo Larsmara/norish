@@ -36,6 +36,7 @@ import {
   joinedParts,
   noteAt,
   notedParts,
+  pluralOfLanguage,
   spellingKeys,
   spellingRules,
   wholeSpellingKeys,
@@ -329,44 +330,21 @@ export interface ResolvedFoods extends LineResolution {
   text: string;
 }
 
-/**
- * A recipe line's text, and whether an amount measures it. An amount measures one food, so in a
- * measured line with one comma the words after it describe that food ("400 g kraft, kylling").
- */
-export type LineToResolve = string | { text: string; measured: boolean };
-
-const textOf = (line: LineToResolve) => (typeof line === "string" ? line : line.text);
-
-/** The texts among these that an amount measures, cleaned as they are read. */
-function measuredAmong(lines: readonly LineToResolve[]): Set<string> {
-  return new Set(
-    lines.flatMap((line) =>
-      typeof line !== "string" && line.measured ? [cleanIngredientText(line.text)] : []
-    )
-  );
-}
-
 /** Resolve recipe lines' texts as `resolveIngredients` does, except that a text its words split names each food. */
 export async function resolveLineFoods(
-  lines: readonly LineToResolve[],
+  texts: readonly string[],
   actor: ResolveActor,
   mode: ResolveMode = "person"
 ): Promise<Array<ResolvedFoods | null>> {
-  return await resolveTexts(lines.map(textOf), actor, mode, true, measuredAmong(lines));
+  return await resolveTexts(texts, actor, mode, true);
 }
 
 /** `resolveLineFoods` as a read: what the household's catalogue already names, writing nothing. */
 export async function knownLineFoods(
-  lines: readonly LineToResolve[],
+  texts: readonly string[],
   householdId: string
 ): Promise<Array<ResolvedFoods | null>> {
-  return await resolveTexts(
-    lines.map(textOf),
-    { householdId, userId: null },
-    "read",
-    true,
-    measuredAmong(lines)
-  );
+  return await resolveTexts(texts, { householdId, userId: null }, "read", true);
 }
 
 /**
@@ -483,38 +461,38 @@ function foodsByWords(
   return { foods, joined: joinOf(foods, parts.joined) };
 }
 
-/**
- * A comma list's pieces after the first, and whether they are more than a description: several
- * pieces, or an "and" word among them.
- */
-interface LaterPieces {
-  pieces: Spelling[];
-  enumerated: boolean;
-}
-
 /** A comma list's pieces after the first, each cut at its "and" words ("peper, zout en tijm"). */
-function laterPieces(clean: string, rules: ResolverRules): LaterPieces {
-  let enumerated = false;
-  const pieces = commaPieces(clean)
+function laterPieces(clean: string, rules: ResolverRules): Spelling[] {
+  return commaPieces(clean)
     .slice(1)
     .flatMap((piece) => {
       const parts = joinedParts(piece, rules);
 
-      if (parts?.joined !== "together") return [piece];
-      enumerated = true;
-
-      return parts.parts;
+      return parts?.joined === "together" ? parts.parts : [piece];
     })
     .filter((piece) => piece.trim())
-    // A later piece may describe the first ("persille, fersk"), so no plural ending is guessed onto
-    // it: Norwegian "fersk" (fresh) is no "fersken" (peach).
-    .map((piece) => {
-      const spelling = spellingOf(piece, rules);
+    .map((piece) => spellingOf(piece, rules));
+}
 
-      return { ...spelling, inflected: inflectedReadings(spelling.key, rules) };
-    });
+/**
+ * `matchKnown` for a comma list's later piece, which may describe the first food ("persille,
+ * fersk"): a plural guessed onto it must be one in the language of the food it would find.
+ */
+function matchLater(
+  piece: Spelling,
+  known: ReadonlyMap<string, IngredientAliasRow>
+): IngredientAliasRow | undefined {
+  const singulars = inflectedReadings(piece.key, piece.rules);
+  const inflected = piece.inflected.filter((reading) => {
+    const row = known.get(reading);
 
-  return { pieces, enumerated: enumerated || pieces.length > 1 };
+    return (
+      row &&
+      (singulars.includes(reading) || pluralOfLanguage(piece.key, reading, row.locale, piece.rules))
+    );
+  });
+
+  return matchKnown({ ...piece, inflected }, known);
 }
 
 /** What a comma list's later known foods say: a kind of its first food, and foods beside it. */
@@ -525,43 +503,31 @@ interface LaterFoods {
 
 /**
  * The known foods among comma lists' later pieces; the others are preparation ("diced"). One filed
- * under the first food says which kind of it the line means ("pasta, spaghetti"). The others join it,
- * unless the line is measured and what follows the comma is one description ("400 g kraft, kylling").
+ * under the first food says which kind of it the line means ("pasta, spaghetti"); the others join it.
  */
 async function laterFoods(
-  lists: ReadonlyMap<Spelling, LaterPieces>,
-  known: ReadonlyMap<string, IngredientAliasRow>,
-  measured: ReadonlySet<string>
+  lists: ReadonlyMap<Spelling, Spelling[]>,
+  known: ReadonlyMap<string, IngredientAliasRow>
 ): Promise<Map<Spelling, LaterFoods>> {
-  const found = [...lists].flatMap(([spelling, { pieces, enumerated }]) => {
+  const found = [...lists].flatMap(([spelling, pieces]) => {
     // Only the whole text as written, known, is no list.
     if (known.has(spelling.fold)) return [];
-    const foods = pieces.flatMap((piece) => matchKnown(piece, known) ?? []);
+    const foods = pieces.flatMap((piece) => matchLater(piece, known) ?? []);
 
-    if (foods.length === 0) return [];
-
-    return [
-      {
-        spelling,
-        foods,
-        first: matchRead(spelling, known),
-        listed: enumerated || !measured.has(spelling.text),
-      },
-    ];
+    return foods.length > 0 ? [{ spelling, foods, first: matchRead(spelling, known) }] : [];
   });
   const ancestors = await findIngredientAncestors(
     found.flatMap(({ first, foods }) => (first ? foods.map((food) => food.ingredientId) : []))
   );
 
   return new Map(
-    found.map(({ spelling, foods, first, listed }) => {
+    found.map(({ spelling, foods, first }) => {
       const kind =
         (first &&
           foods.find((food) => ancestors.get(food.ingredientId)?.includes(first.ingredientId))) ||
         null;
-      const more = listed ? foods.filter((food) => food !== kind) : [];
 
-      return [spelling, { kind, more }];
+      return [spelling, { kind, more: foods.filter((food) => food !== kind) }];
     })
   );
 }
@@ -575,7 +541,7 @@ async function readByWords(
   asWritten: readonly Spelling[],
   rules: ResolverRules,
   splitJoined: boolean,
-  { exceptId, measured = new Set() }: { exceptId?: string; measured?: ReadonlySet<string> } = {}
+  exceptId?: string
 ) {
   const spellings = asWritten.filter((spelling) => !spellingNamesNoFood(spelling));
   const splitting = splitJoined ? spellings : [];
@@ -593,7 +559,7 @@ async function readByWords(
   const known = await knownAliases(householdId, [
     ...spellings,
     ...[...splits.values()].flatMap((found) => found.readings.flat()),
-    ...[...lists.values()].flatMap((list) => list.pieces),
+    ...[...lists.values()].flat(),
   ]);
 
   for (const [fold, row] of known) if (row.ingredientId === exceptId) known.delete(fold);
@@ -606,7 +572,7 @@ async function readByWords(
     })
   );
   // The first piece of a comma list is the food rung 2 reads; the ones after it refine or join it.
-  const later = await laterFoods(lists, known, measured);
+  const later = await laterFoods(lists, known);
 
   return { spellings, known, byWords, later };
 }
@@ -616,8 +582,7 @@ async function resolveTexts(
   texts: readonly string[],
   actor: ResolveActor,
   mode: ResolveMode,
-  splitJoined: boolean,
-  measured: ReadonlySet<string> = new Set()
+  splitJoined: boolean
 ): Promise<Array<ResolvedFoods | null>> {
   const { householdId } = actor;
   const rules = await currentRules(householdId);
@@ -626,8 +591,7 @@ async function resolveTexts(
     householdId,
     asWritten,
     rules,
-    splitJoined,
-    { measured }
+    splitJoined
   );
   const unknown = spellings.filter(
     (spelling) => !matchRead(spelling, known) && !byWords.has(spelling)
@@ -875,10 +839,9 @@ export async function readName(householdId: string, text: string): Promise<NameR
     clean: cleanAlias(withJunk),
     parent: (exceptId) => parentFromWords(householdId, spelling, exceptId),
     parts: async (ownId) => {
-      const { byWords } = await readByWords(householdId, [withJunk], junkKept, true, {
-        exceptId: ownId,
-      });
-      const named = byWords.get(withJunk);
+      const named = (await readByWords(householdId, [withJunk], junkKept, true, ownId)).byWords.get(
+        withJunk
+      );
 
       return named?.joined ? { parts: named.foods, joined: named.joined } : null;
     },

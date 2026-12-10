@@ -17,10 +17,11 @@ upstream `v0.28.0-beta`. It adds an optional weekly dinner planning mode on the 
 
 What changes for the household:
 
-- **Norwegian ingredient names.** In a measured line, words after a comma describe the food ("Linser, røde, ferske" is lentils, no longer lentils and peach). Joined foods ("Salt og pepper") and alternatives ("Smør eller olje") read as before. `pk` is a known unit.
+- **Norwegian ingredient names.** Words after a comma that only describe a food no longer become a second food ("Linser, røde, ferske" is lentils, no longer lentils and peach): a plural ending is only guessed there if the matched food's own language uses it. A later word that is a kind of the first food names that kind ("Pasta, spaghetti" is spaghetti, "Salt, havsalt" is sea salt, "fisk, laks" is salmon). Every other listed food is still read ("Salt, pepper" is both), as are joined foods ("Salt og pepper") and alternatives ("Smør eller olje"). Two spellings are added to the catalogue: "kraft, kylling" (chicken stock) and "kruspersille" (parsley). `pk` is a known unit.
 - **One shopping workspace.** The accepted week has an **Update groceries** button that opens the grocery list with a preview of the changes; nothing is written until it is applied. The separate grocery list inside weekly planning is gone.
+- **Corrections to bought, edited or removed rows are shown, not made.** Where a recipe change would affect such a row, the preview lists it under **Needs your attention**, with what changed, why Norish leaves it alone and what to do. Reordering the foods in a line changes nothing.
 - **Pantry is advisory.** Every requirement goes on the list; a row whose food the Pantry keeps is marked **In pantry**. Exclusions made by earlier releases still hold.
-- **Grouping.** Rows naming the same Ingredient are shown as one item with a total where their units convert. Each recipe's row stays underneath.
+- **Grouping.** Rows naming the same Ingredient are shown as one item with a total of what is still to buy, where their units convert. Each recipe's row stays underneath.
 - **Candidates.** Removing a candidate hides it at once; an imported recipe nobody kept is still cleaned up only on acceptance, and adding it again brings it back. **Dinner** and **Save recipe** are checkboxes.
 - **Readback.** `groceries.shoppingList` returns the same grouping the list shows; `norish-mcp` exposes it as `get_shopping_list`.
 
@@ -28,14 +29,15 @@ Upgrading:
 
 - One additive migration, `0004_weekly_proposal_removed` (a `removed` column, default false). It runs at startup. No stored recipe, ingredient link or grocery row is rewritten.
 - Deploy Norish before the `norish-mcp` image that calls `groceries.shoppingList`.
+- The two added spellings arrive with the next nightly ingredient catalogue refresh after the upgrade, not at startup.
 - Rolling back the image to dinner.3 needs no database change; candidates removed under dinner.4 would show again, unselected.
 - Lines already stored with a wrong Ingredient stay wrong until repaired by hand: see [tooling/remediation](tooling/remediation/README.md).
 
 Known limits:
 
-- A measured line that lists two foods with only one comma ("2 tsp salt, pepper") reads the first alone.
-- An unmeasured "Product, kind" line ("Kraft, kylling") can still read as two foods.
-- The ingredient catalogue has no Norwegian name for some foods (chicken stock, red lentils, curly parsley), so they get the household's own or a more general Ingredient and keep their written name.
+- The ingredient catalogue has no Norwegian name for some foods ("røde linser"), so a line reads as the broader food (lentils) and keeps its written name.
+- A household's own food, created by an earlier release, still wins over a spelling added here.
+- A comma list that names a group and then a member ("fruit, apple") reads the member alone.
 
 ## Downstream releases (owner-approved local execution, 2026-12-09)
 

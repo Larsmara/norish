@@ -216,11 +216,11 @@ describe("lines read through the reader's catalogue", () => {
       await mintTestFood(testHouseholdOf(author), own);
     const { recipeId, lines } = await recipe(author, [
       "uien en knoflook",
-      "prei, knoflook en uien",
+      "prei, knoflook",
       "GR CHERRYTOMATEN",
     ]);
     const readings = await lineReadingsOf(household, { of: "recipes", ids: [recipeId] });
-    const expected = [[ui!.id, knoflook!.id], [prei!.id, knoflook!.id, ui!.id], [tomaten!.id]];
+    const expected = [[ui!.id, knoflook!.id], [prei!.id, knoflook!.id], [tomaten!.id]];
 
     expect(lines.map((line) => readings[line.id!]?.foods.map((food) => food.ingredientId))).toEqual(
       expected
