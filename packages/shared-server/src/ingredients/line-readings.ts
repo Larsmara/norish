@@ -30,7 +30,10 @@ export async function readLines(
 
   if (lines.length === 0) return new Map();
   const meanings = lines.map((line) => lineMeaning({ text: line.name, amount: line.amount }));
-  const read = await knownLineFoods(meanings, householdId);
+  const read = await knownLineFoods(
+    lines.map((line, index) => ({ text: meanings[index]!, measured: line.amount != null })),
+    householdId
+  );
   const names = await findIngredientNamesByIds(
     householdId,
     read.flatMap((one) => one?.foods.map((food) => food.ingredientId) ?? [])

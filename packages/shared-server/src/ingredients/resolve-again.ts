@@ -37,7 +37,11 @@ export async function resolveAgain(
       }));
       const lines = await resolveByHousehold(current, async (owned, householdId) => {
         const texts = owned.map(({ name, amount }) => lineMeaning({ text: name ?? "", amount }));
-        const foods = await resolveLineFoods(texts, { householdId, userId: null }, mode);
+        const foods = await resolveLineFoods(
+          texts.map((text, index) => ({ text, measured: owned[index]!.amount != null })),
+          { householdId, userId: null },
+          mode
+        );
 
         return owned.flatMap((line, index) => {
           const resolved = foods[index];

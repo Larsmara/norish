@@ -95,6 +95,7 @@ export async function withResolvedIngredients<
     : new Map<string, RecipeLineAlias>();
   const resolved = new Map<string, LineResolution | null>();
   const foodTexts = new Map<string, string>();
+  const measured = new Set<string>();
 
   for (const line of written) {
     const kept = line.id ? stored.get(line.id) : undefined;
@@ -126,10 +127,14 @@ export async function withResolvedIngredients<
       resolved.set(text, { foods, joined: joinOf(foods, line.joined) });
     } else {
       foodTexts.set(text, named[0] ?? text);
+      if (line.amount != null && line.amount !== "") measured.add(text);
     }
   }
 
-  const foods = await resolveLineFoods([...foodTexts.values()], actor);
+  const foods = await resolveLineFoods(
+    [...foodTexts].map(([text, food]) => ({ text: food, measured: measured.has(text) })),
+    actor
+  );
 
   [...foodTexts.keys()].forEach((text, index) => resolved.set(text, foods[index] ?? null));
 
