@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useReaderToday } from "@/components/reader-today";
 import ConfirmModal from "@/components/shared/confirm-modal";
 import FallbackImage from "@/components/shared/fallback-image";
-import { Button, buttonVariants, Card } from "@heroui/react";
+import { Button, buttonVariants, Card, Checkbox, Label } from "@heroui/react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { useWeeklyProposal } from "@norish/shared-react/weekly-menu";
@@ -13,6 +13,35 @@ import { parseDateKey } from "@norish/shared/lib/helpers";
 
 import RecipePicker from "./recipe-picker";
 import { isoWeekNumber, shiftWeek, weekEnd, weekStartOf } from "./week";
+
+/** One of a card's two choices, drawn as a checkbox so it reads as one that can be changed. */
+function Choice({
+  label,
+  isSelected,
+  isDisabled,
+  onChange,
+}: {
+  label: string;
+  isSelected: boolean;
+  isDisabled: boolean;
+  onChange: (isSelected: boolean) => void;
+}) {
+  return (
+    <Checkbox
+      isDisabled={isDisabled}
+      isSelected={isSelected}
+      variant="secondary"
+      onChange={onChange}
+    >
+      <Checkbox.Content className="min-h-8 items-center">
+        <Checkbox.Control>
+          <Checkbox.Indicator />
+        </Checkbox.Control>
+        <Label>{label}</Label>
+      </Checkbox.Content>
+    </Checkbox>
+  );
+}
 
 export default function WeeklyPlanning() {
   const t = useTranslations("weeklyMenu");
@@ -187,25 +216,19 @@ export default function WeeklyPlanning() {
                   <Card.Content className="flex flex-col gap-3 p-4">
                     <Card.Title>{item.recipeName ?? t("planning.unavailable")}</Card.Title>
                     {item.planningNote && <p className="text-muted text-sm">{item.planningNote}</p>}
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        aria-pressed={item.selected}
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      <Choice
                         isDisabled={busy || accepted || !item.recipeId}
-                        size="sm"
-                        variant={item.selected ? "primary" : "secondary"}
-                        onPress={() => update(item, { selected: !item.selected })}
-                      >
-                        {t("planning.dinner")}
-                      </Button>
-                      <Button
-                        aria-pressed={item.saveRecipe}
+                        isSelected={item.selected}
+                        label={t("planning.dinner")}
+                        onChange={(selected) => update(item, { selected })}
+                      />
+                      <Choice
                         isDisabled={busy || accepted || !item.recipeId}
-                        size="sm"
-                        variant={item.saveRecipe ? "primary" : "secondary"}
-                        onPress={() => update(item, { saveRecipe: !item.saveRecipe })}
-                      >
-                        {t("planning.save")}
-                      </Button>
+                        isSelected={item.saveRecipe}
+                        label={t("planning.save")}
+                        onChange={(saveRecipe) => update(item, { saveRecipe })}
+                      />
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <Button

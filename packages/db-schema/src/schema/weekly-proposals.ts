@@ -52,6 +52,8 @@ export const weeklyProposalItems = pgTable(
     importedForProposal: boolean("imported_for_proposal").notNull().default(false),
     selected: boolean("selected").notNull().default(false),
     saveRecipe: boolean("save_recipe").notNull().default(false),
+    /** An import the household took off the proposal, kept so acceptance can clean it up. */
+    removed: boolean("removed").notNull().default(false),
     targetServings: integer("target_servings").notNull().default(2),
     planningNote: text("planning_note"),
     ...mutableRowColumns,

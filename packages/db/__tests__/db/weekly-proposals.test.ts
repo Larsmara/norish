@@ -252,4 +252,91 @@ describe("proposal import provenance and cleanup", () => {
     expect((await read())?.items).toHaveLength(7);
     expect((await read())?.items.some((item) => item.recipeId === null)).toBe(true);
   });
+
+  const edit = async (
+    change: { kind: "add"; recipeId: string } | { kind: "remove"; itemId: string }
+  ) =>
+    editWeeklyProposal({ householdId, weekStart, version: (await read())!.version, edit: change });
+  const itemFor = async (id: string) => (await read())!.items.find((item) => item.recipeId === id);
+
+  it("hides a removed import at once, and deletes its recipe only on acceptance", async () => {
+    await create([recipeId]);
+    const proposal = (await read())!;
+    const imported = await importCandidate(proposal.id);
+    const item = (await itemFor(imported))!;
+
+    await selectRecipe(imported, true, true);
+    await edit({ kind: "remove", itemId: item.id });
+
+    expect((await read())!.items.map((row) => row.recipeId)).toEqual([recipeId]);
+    expect(await getTestDb().select().from(recipes).where(eq(recipes.id, imported))).toHaveLength(
+      1
+    );
+
+    await accept((await read())!.version);
+    expect(await listWeeklyMenu(householdId, weekStart)).toEqual([]);
+    const ids = await clearAcceptedCandidateTags(householdId, proposal.id);
+    const cleanup = () =>
+      deleteRecipesByIds(
+        ids.map((id) => ({ id, version: 1 })),
+        { householdId, proposalId: proposal.id }
+      );
+
+    expect((await cleanup()).deletedIds).toEqual([imported]);
+    expect(await getTestDb().select().from(recipes).where(eq(recipes.id, imported))).toEqual([]);
+    // Replaying it finds the recipe gone and deletes nothing else.
+    expect((await cleanup()).staleIds).toEqual([]);
+    expect(await getTestDb().select().from(recipes).where(eq(recipes.id, recipeId))).toHaveLength(
+      1
+    );
+    expect((await read())!.items.map((row) => row.recipeId)).toEqual([recipeId]);
+  });
+
+  it("restores a re-added import with its provenance", async () => {
+    await create([]);
+    const proposal = (await read())!;
+    const imported = await importCandidate(proposal.id);
+    const item = (await itemFor(imported))!;
+
+    await edit({ kind: "remove", itemId: item.id });
+    await edit({ kind: "add", recipeId: imported });
+
+    expect(await itemFor(imported)).toMatchObject({
+      id: item.id,
+      selected: false,
+      saveRecipe: false,
+    });
+    const [row] = await getTestDb()
+      .select()
+      .from(weeklyProposalItems)
+      .where(eq(weeklyProposalItems.id, item.id));
+
+    expect(row).toMatchObject({ removed: false, importedForProposal: true });
+  });
+
+  it("does not let an edit select a removed candidate", async () => {
+    await create([]);
+    const imported = await importCandidate((await read())!.id);
+    const item = (await itemFor(imported))!;
+    const staleVersion = (await read())!.version;
+
+    await edit({ kind: "remove", itemId: item.id });
+    const select = (version: number) =>
+      editWeeklyProposal({
+        householdId,
+        weekStart,
+        version,
+        edit: {
+          kind: "update",
+          itemId: item.id,
+          selected: true,
+          saveRecipe: true,
+          targetServings: 2,
+          planningNote: null,
+        },
+      });
+
+    expect(await select(staleVersion)).toMatchObject({ status: "conflict" });
+    expect(await select((await read())!.version)).toMatchObject({ status: "notFound" });
+  });
 });

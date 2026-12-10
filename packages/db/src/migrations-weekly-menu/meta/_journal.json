@@ -29,6 +29,13 @@
       "when": 1796740000000,
       "tag": "0003_weekly_groceries",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0004_weekly_proposal_removed",
+      "breakpoints": true
     }
   ]
 }
