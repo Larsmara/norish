@@ -2,6 +2,7 @@ import { readRecipe, waitForRecipe } from "../harness/recipes";
 import { callTrpc } from "../harness/trpc";
 import { seedRecipe } from "./cookbooks-support";
 import { expect, test } from "./fixture";
+import { readOwnerGrocery } from "./grocery-prices-support";
 
 test("weekly planning: choose dinners and save-only recipes, then accept", async ({
   aiStack,
@@ -57,8 +58,9 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
   // A recipe change to something already bought is not made for the household, but is shown.
   const flour = page.getByTestId("grocery-row").filter({ hasText: "flour" });
 
-  await flour.getByRole("checkbox").click();
-  await expect(flour.getByRole("checkbox")).toBeChecked();
+  await flour.locator('[data-slot="checkbox"]').first().click();
+  // A ticked row folds into the done row, so the server is asked whether the tick landed.
+  await expect.poll(async () => (await readOwnerGrocery("flour"))?.isDone).toBe(true);
   const { baseURL, ownerCookies } = aiStack;
   const recipe = (await readRecipe(baseURL, ownerCookies, dinnerId))!;
 
@@ -73,7 +75,7 @@ test("weekly planning: choose dinners and save-only recipes, then accept", async
   });
   await waitForRecipe(baseURL, ownerCookies, dinnerId, (saved) => saved.version > recipe.version);
 
-  await page.getByRole("button", { name: "Preview grocery changes" }).click();
+  await page.reload();
   const conflicts = page.getByTestId("weekly-conflicts");
 
   await expect(conflicts.getByText("Needs your attention")).toBeVisible();
