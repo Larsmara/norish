@@ -186,7 +186,12 @@ export async function weeklyGroceryPlan(
       JSON.stringify({
         desired,
         applied,
-        current: current.map(({ id, version, isDone }) => ({ id, version, isDone })),
+        current: current.map(({ id, version, isDone, ingredientId }) => ({
+          id,
+          version,
+          isDone,
+          ingredientId,
+        })),
       })
     )
     .digest("hex");

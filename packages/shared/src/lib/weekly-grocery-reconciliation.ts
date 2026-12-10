@@ -6,6 +6,8 @@ export interface WeeklyRequirement {
   name: string;
   unit: string | null;
   amount: number | null;
+  /** The recipe line's Ingredient, on a requirement read from the recipes. */
+  ingredientId?: string | null;
 }
 
 export interface AppliedRequirement {
@@ -18,6 +20,7 @@ export interface CurrentWeeklyGrocery {
   id: string;
   version: number;
   isDone: boolean;
+  ingredientId?: string | null;
 }
 
 export type ReconciliationChange =
@@ -38,6 +41,8 @@ function lineOf(key: string) {
 /** No automatic changes to completed, deleted or edited rows. Report changed
  * requirements for those rows explicitly rather than guessing what was purchased.
  * Unchanged requirements are no-ops even if their groceries have disappeared.
+ * A line found to name another Ingredient under the same words moves its
+ * untouched row to it; on any other row that is nothing for the household to act on.
  *
  * A line may come to name other foods than when it was applied, which moves its
  * requirements between keys. Where the household has acted on any of them, none
@@ -57,6 +62,11 @@ export function reconcileWeeklyGroceries(
     const row = previous.groceryId && currentById.get(previous.groceryId);
 
     return Boolean(row && !row.isDone && row.version === previous.version);
+  };
+  const relinked = (previous: AppliedRequirement, next: WeeklyRequirement) => {
+    const was = currentById.get(previous.groceryId!)?.ingredientId;
+
+    return Boolean(was && next.ingredientId && was !== next.ingredientId);
   };
   const desiredLines = new Set(desired.map((row) => lineOf(row.key)));
   // Lines still wanted whose keys moved, by the first of their rows the household acted on.
@@ -86,6 +96,8 @@ export function reconcileWeeklyGroceries(
     } else if (!same(previous.requirement, next)) {
       if (!holding && untouched(previous)) changes.push({ kind: "update", previous, next });
       else changes.push({ kind: "preserve", previous, next });
+    } else if (!holding && untouched(previous) && relinked(previous, next)) {
+      changes.push({ kind: "update", previous, next });
     }
   }
 

@@ -101,6 +101,18 @@ describe("weekly grocery reconciliation", () => {
     });
   });
 
+  it("moves only an untouched row to the Ingredient its line now names", () => {
+    const wrong = { ...row, ingredientId: "peach" };
+    const right = { ...requirement, ingredientId: "parsley" };
+
+    expect(reconcileWeeklyGroceries([right], [applied], [wrong])).toEqual([
+      { kind: "update", previous: applied, next: right },
+    ]);
+    for (const rows of [[{ ...wrong, isDone: true }], [{ ...wrong, version: 2 }], []]) {
+      expect(reconcileWeeklyGroceries([right], [applied], rows)).toEqual([]);
+    }
+  });
+
   it("does not merge unknown quantities, incompatible units or other dinner sources", () => {
     const other = { ...requirement, key: "other:line:food", amount: null, unit: null };
     expect(reconcileWeeklyGroceries([requirement, other], [], [row])).toEqual([

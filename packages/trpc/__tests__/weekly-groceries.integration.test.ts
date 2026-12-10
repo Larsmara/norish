@@ -132,9 +132,7 @@ describe("an accepted week's groceries", () => {
   const reconcile = async () => apply((await preview()).token);
   const list = async () => (await (await as(groceries, cook)).list()).groceries;
   const rows = async () =>
-    (await list())
-      .map((row) => `${row.name} ${row.amount ?? "?"} ${row.unit ?? ""}`.trim())
-      .sort();
+    (await list()).map((row) => `${row.name} ${row.amount ?? "?"} ${row.unit ?? ""}`.trim()).sort();
   const row = async (name: string, unit: string | null = null) =>
     (await list()).find((it) => it.name === name && (unit === null || it.unit === unit))!;
   const householdId = async () => (await households.getHouseholdForUser(cook.id))!.id;
@@ -217,14 +215,8 @@ describe("an accepted week's groceries", () => {
     const eggs = await row("eggs");
     const salt = await row("salt");
 
-    await repository.updateGroceries(
-      [{ id: flour.id, version: flour.version, amount: 250 }],
-      id
-    );
-    await repository.updateGroceries(
-      [{ id: eggs.id, version: eggs.version, isDone: true }],
-      id
-    );
+    await repository.updateGroceries([{ id: flour.id, version: flour.version, amount: 250 }], id);
+    await repository.updateGroceries([{ id: eggs.id, version: eggs.version, isDone: true }], id);
     await repository.deleteGroceryByIds([{ id: salt.id, version: salt.version }], id);
     await setServings(bread, 6);
     await setServings(cake, 6);
@@ -259,5 +251,51 @@ describe("an accepted week's groceries", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await (await as(weekly, stranger)).get({ weekStart: WEEK })).toBeNull();
     expect(await (await as(groceries, stranger)).shoppingList()).toEqual([]);
+  });
+
+  it("moves a row to the Ingredient its recipe line was repaired to name", async () => {
+    const owner = await helpers.testHouseholdOf(cook.id);
+    const peach = await helpers.mintTestFood(owner, "peach");
+    const parsley = await helpers.mintTestFood(owner, "parsley");
+    const soup = await helpers.createTestRecipe(cook.id, { name: "Soup", servings: 2 });
+    const line = await helpers.insertTestRecipeLine(
+      { recipeId: soup.id, name: "persille, fersk", amount: "1", systemUsed: soup.systemUsed },
+      [peach.aliasId]
+    );
+    const dinners = await as(weekly, cook);
+
+    await dinners.create({ weekStart: WEEK, recipeIds: [soup.id] });
+    const proposal = (await dinners.get({ weekStart: WEEK }))!;
+
+    await dinners.edit({
+      weekStart: WEEK,
+      version: proposal.version,
+      edit: {
+        kind: "update",
+        itemId: proposal.items[0]!.id,
+        selected: true,
+        saveRecipe: false,
+        targetServings: 2,
+        planningNote: null,
+      },
+    });
+    await dinners.accept({
+      weekStart: WEEK,
+      version: (await dinners.get({ weekStart: WEEK }))!.version,
+    });
+    await reconcile();
+    expect((await list())[0]!.ingredientId).toBe(peach.ingredientId);
+
+    const { repointLines } = await import("@norish/db/repositories/ingredient-cleanup");
+    const { withTransaction } = await import("@norish/db/drizzle");
+
+    await withTransaction((tx) =>
+      repointLines(tx, [{ id: line.id, aliasIds: [parsley.aliasId], joined: null }])
+    );
+
+    expect((await preview()).changes.map((change) => change.kind)).toEqual(["update"]);
+    await reconcile();
+    expect((await list()).map((it) => it.ingredientId)).toEqual([parsley.ingredientId]);
+    expect((await preview()).changes).toEqual([]);
   });
 });
