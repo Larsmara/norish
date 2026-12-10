@@ -114,7 +114,7 @@ describe("groupGroceriesByIngredient", () => {
     ]);
 
     expect(shapeOf(groups)).toEqual([
-      { name: "mel", totalAmount: 1.5, displayUnit: "kg", sources: 2 },
+      { name: "mel", totalAmount: 1.5, displayUnit: "kilogram", sources: 2 },
       { name: "melk", totalAmount: 215, displayUnit: "milliliter", sources: 2 },
     ]);
   });

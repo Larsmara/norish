@@ -79,7 +79,7 @@ function totalOf(parts: ReadonlyArray<{ amount: number; unit: string }>): {
   );
   const mass = convertible(first)!.family === "mass";
 
-  if (base >= 1000) return { amount: rounded(base / 1000), unit: mass ? "kg" : "liter" };
+  if (base >= 1000) return { amount: rounded(base / 1000), unit: mass ? "kilogram" : "liter" };
 
   return { amount: rounded(base), unit: mass ? "gram" : "milliliter" };
 }
