@@ -9,9 +9,33 @@ upstream `v0.28.0-beta`. It adds an optional weekly dinner planning mode on the 
   (`packages/db/src/migrations-weekly-menu`, journal table `__downstream_migrations`, applied after the
   upstream migrations), a `weeklyMenu` tRPC router and `apps/web/features/weekly-menu`. Upstream files
   touched are small wiring changes only.
-- Weekly dinner portions: new and existing weekly entries default to two target servings. Use the portion controls on a dinner card to change its target without editing the recipe yield. The weekly API returns both `targetServings` and the original `servings`; the native calendar remains unchanged. Weekly grocery aggregation is a separate feature.
+- Weekly dinner portions: new and existing weekly entries default to two target servings. Use the portion controls on a dinner card to change its target without editing the recipe yield. The weekly API returns both `targetServings` and the original `servings`; the native calendar remains unchanged. The grocery list groups the generated rows (see dinner.4 below).
 - Recipe origin: newly created editor recipes and normal URL imports receive the native `Manual` tag; explicitly identified AI URL imports receive `AI imported`. Existing and reused recipes are not relabelled. Origin tags are editable catalogue labels, not authorization or deletion evidence.
 - Image imports: decode HTML-escaped signed query separators and try source-page image candidates when the structured parser yields no stored image. Existing image security and size limits remain in force.
+
+## dinner.4
+
+What changes for the household:
+
+- **Norwegian ingredient names.** In a measured line, words after a comma describe the food ("Linser, røde, ferske" is lentils, no longer lentils and peach). Joined foods ("Salt og pepper") and alternatives ("Smør eller olje") read as before. `pk` is a known unit.
+- **One shopping workspace.** The accepted week has an **Update groceries** button that opens the grocery list with a preview of the changes; nothing is written until it is applied. The separate grocery list inside weekly planning is gone.
+- **Pantry is advisory.** Every requirement goes on the list; a row whose food the Pantry keeps is marked **In pantry**. Exclusions made by earlier releases still hold.
+- **Grouping.** Rows naming the same Ingredient are shown as one item with a total where their units convert. Each recipe's row stays underneath.
+- **Candidates.** Removing a candidate hides it at once; an imported recipe nobody kept is still cleaned up only on acceptance, and adding it again brings it back. **Dinner** and **Save recipe** are checkboxes.
+- **Readback.** `groceries.shoppingList` returns the same grouping the list shows; `norish-mcp` exposes it as `get_shopping_list`.
+
+Upgrading:
+
+- One additive migration, `0004_weekly_proposal_removed` (a `removed` column, default false). It runs at startup. No stored recipe, ingredient link or grocery row is rewritten.
+- Deploy Norish before the `norish-mcp` image that calls `groceries.shoppingList`.
+- Rolling back the image to dinner.3 needs no database change; candidates removed under dinner.4 would show again, unselected.
+- Lines already stored with a wrong Ingredient stay wrong until repaired by hand: see [tooling/remediation](tooling/remediation/README.md).
+
+Known limits:
+
+- A measured line that lists two foods with only one comma ("2 tsp salt, pepper") reads the first alone.
+- An unmeasured "Product, kind" line ("Kraft, kylling") can still read as two foods.
+- The ingredient catalogue has no Norwegian name for some foods (chicken stock, red lentils, curly parsley), so they get the household's own or a more general Ingredient and keep their written name.
 
 ## Downstream releases (owner-approved local execution, 2026-12-09)
 
