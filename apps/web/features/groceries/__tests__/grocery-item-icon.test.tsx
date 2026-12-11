@@ -1,7 +1,7 @@
 /**
  * A grocery shows its food's Ingredient Icon, read once for the whole list:
- * a typed one too, once Norish knows its food, and nothing while a grocery
- * added offline waits for the server to resolve it.
+ * a typed one too, once Norish knows its food, and a neutral one in its place
+ * while a grocery added offline waits for the server to resolve it.
  */
 import { GroceryItem } from "@/features/groceries/components/list/grocery-item";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -73,11 +73,11 @@ function onList(groceries: GroceryDto[]) {
 }
 
 describe("GroceryItem", () => {
-  it("shows its food's icon, and nothing while the server has yet to resolve its food", async () => {
+  it("shows its food's icon, and holds the same slot for a grocery without a food yet", async () => {
     onList([grocery({ ingredientId: ONION }), grocery({ name: "added offline" })]);
 
     expect((await screen.findByTestId("ingredient-icon")).getAttribute("src")).toBe(ONION_ICON);
     expect(screen.getAllByTestId("ingredient-icon")).toHaveLength(1);
-    expect(screen.queryByTestId("ingredient-icon-placeholder")).toBeNull();
+    expect(screen.getAllByTestId("ingredient-icon-placeholder")).toHaveLength(1);
   });
 });

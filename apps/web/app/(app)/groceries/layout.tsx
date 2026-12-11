@@ -38,11 +38,13 @@ export default async function GroceriesLayout() {
               client.query(trpc.groceries.list.queryOptions()),
             ]
           : [
-              // The list and its foods' icons, its stores, prices and aisles.
+              // The list and its foods' icons, its stores, prices, aisles and Pantry.
               withIcons(client.query(trpc.groceries.list.queryOptions()).then(listFoodIds)),
               client.query(trpc.stores.list.queryOptions()),
               client.query(trpc.stores.groceryPrices.queryOptions()),
               client.query(trpc.stores.aisleLinks.queryOptions()),
+              // Its _In pantry_ marks.
+              client.query(trpc.pantry.list.queryOptions()),
             ];
       }}
     >

@@ -70,7 +70,9 @@ export async function getWeeklyProposal(householdId: string, weekStart: string) 
     })
     .from(weeklyProposalItems)
     .leftJoin(recipes, and(eq(recipes.id, weeklyProposalItems.recipeId), view))
-    .where(eq(weeklyProposalItems.proposalId, proposal.id))
+    .where(
+      and(eq(weeklyProposalItems.proposalId, proposal.id), eq(weeklyProposalItems.removed, false))
+    )
     .orderBy(asc(weeklyProposalItems.createdAt), asc(weeklyProposalItems.id));
 
   return { ...proposal, items };
@@ -137,13 +139,25 @@ export async function editWeeklyProposal(input: {
       await tx
         .insert(weeklyProposalItems)
         .values({ proposalId: proposal.id, recipeId: edit.recipeId })
-        .onConflictDoNothing();
+        // A removed import comes back as the same item, so it keeps its provenance.
+        .onConflictDoUpdate({
+          target: [weeklyProposalItems.proposalId, weeklyProposalItems.recipeId],
+          set: {
+            removed: false,
+            version: sql`${weeklyProposalItems.version} + 1`,
+            updatedAt: new Date(),
+          },
+          setWhere: eq(weeklyProposalItems.removed, true),
+        });
     } else {
       const condition = and(
         eq(weeklyProposalItems.proposalId, proposal.id),
         eq(weeklyProposalItems.id, edit.itemId)
       );
-      const [item] = await tx.select().from(weeklyProposalItems).where(condition);
+      const [item] = await tx
+        .select()
+        .from(weeklyProposalItems)
+        .where(and(condition, eq(weeklyProposalItems.removed, false)));
 
       if (!item) return { status: "notFound" };
       if (edit.kind === "remove") {
@@ -151,7 +165,13 @@ export async function editWeeklyProposal(input: {
         if (item.importedForProposal) {
           await tx
             .update(weeklyProposalItems)
-            .set({ selected: false, saveRecipe: false })
+            .set({
+              removed: true,
+              selected: false,
+              saveRecipe: false,
+              version: sql`${weeklyProposalItems.version} + 1`,
+              updatedAt: new Date(),
+            })
             .where(condition);
         } else {
           await tx.delete(weeklyProposalItems).where(condition);

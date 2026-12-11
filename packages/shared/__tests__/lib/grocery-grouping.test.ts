@@ -103,6 +103,61 @@ describe("groupGroceriesByIngredient", () => {
     ]);
   });
 
+  const of = (ingredientId: string | undefined, line: GroceryDto) => ({ ...line, ingredientId });
+
+  it("adds up units that convert into each other", () => {
+    const groups = groupsOf([
+      grocery("mel", 500, "g"),
+      grocery("mel", 1, "kg"),
+      grocery("melk", 2, "dl"),
+      grocery("melk", 1, "ss"),
+    ]);
+
+    expect(shapeOf(groups)).toEqual([
+      { name: "mel", totalAmount: 1.5, displayUnit: "kilogram", sources: 2 },
+      { name: "melk", totalAmount: 215, displayUnit: "milliliter", sources: 2 },
+    ]);
+  });
+
+  it("never adds a weight to a volume or to a count", () => {
+    const groups = groupsOf([grocery("ris", 2, "dl"), grocery("ris", 200, "g"), grocery("ris", 1)]);
+
+    expect(groups).toHaveLength(3);
+  });
+
+  it("groups two spellings of one food, and a line not yet resolved with its name's", () => {
+    const groups = groupsOf([
+      of("onion", grocery("løk", 2)),
+      of("onion", grocery("gul løk", 1)),
+      of(undefined, grocery("Løk", 1)),
+    ]);
+
+    expect(shapeOf(groups)).toEqual([
+      { name: "løk", totalAmount: 4, displayUnit: null, sources: 3 },
+    ]);
+  });
+
+  it("keeps apart one name that two foods are written by", () => {
+    expect(groupsOf([of("a", grocery("pepper", 1)), of("b", grocery("pepper", 1))])).toHaveLength(
+      2
+    );
+  });
+
+  it("keeps variants named after a comma apart, though they are one Ingredient", () => {
+    const groups = groupsOf([
+      of("lentils", grocery("Linser, røde", 100, "g")),
+      of("lentils", grocery("Linser, grønne", 100, "g")),
+      of("lentils", grocery("linser", 100, "g")),
+      of("lentils", grocery("linser, røde", 50, "g")),
+    ]);
+
+    expect(shapeOf(groups)).toEqual([
+      { name: "Linser, røde", totalAmount: 150, displayUnit: "gram", sources: 2 },
+      { name: "Linser, grønne", totalAmount: 100, displayUnit: "gram", sources: 1 },
+      { name: "linser", totalAmount: 100, displayUnit: "gram", sources: 1 },
+    ]);
+  });
+
   it("never sums T and t with a map that is still empty", () => {
     const lines = [grocery("butter", 1, "T"), grocery("butter", 1, "t")];
     const unmapped = groupGroceriesByIngredient(lines, () => null, {}).get("store-a") ?? [];

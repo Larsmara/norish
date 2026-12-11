@@ -150,11 +150,11 @@ describe("planStoreRowDrop", () => {
     const lifted = [
       ...LIST,
       line("milk", "markt", 3),
-      { ...line("milk-2", "markt", 4), name: "milk" },
-      { ...line("milk-3", "bakker", 2), name: "milk" },
+      { ...line("milk-2", "markt", 4), name: "milk", ingredientId: "i-milk" },
+      { ...line("milk-3", "bakker", 2), name: "milk", ingredientId: "i-milk" },
     ];
-    // A group's row is keyed by its Store, aisle, name and unit.
-    const plan = storeDrop("group:markt||milk|count", "group:bakker||bread|count", {
+    // A group's row is keyed by its Store, aisle, food and unit.
+    const plan = storeDrop("group:markt||food:i-milk|count", "group:bakker||food:i-bread|count", {
       lifted,
       grouped: true,
     });

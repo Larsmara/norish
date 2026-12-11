@@ -16,6 +16,7 @@ import { lineOfGroup } from "@norish/shared-react/groceries";
 import { formatInlineSourceBreakdown, shownAmount } from "@norish/shared/lib/grocery-grouping";
 
 import { GroceryPrice } from "./grocery-price";
+import { PantryMark } from "./pantry-presence";
 import { RecurrencePill } from "./recurrence-pill";
 
 interface GroupedGroceryItemProps {
@@ -113,6 +114,7 @@ function GroupedGroceryItemComponent({
 
         {/* One food's groceries, so the first that knows its food speaks for the group; not on a phone, whose row has no room for it. */}
         <IngredientIcon
+          placeholder
           className={`max-sm:hidden ${group.allDone ? "opacity-50" : ""}`}
           ingredientId={
             group.sources.find((source) => source.grocery.ingredientId)?.grocery.ingredientId
@@ -165,6 +167,8 @@ function GroupedGroceryItemComponent({
                 {formatInlineSourceBreakdown(group.sources, formatAmountUnit, manualLabel)}
               </span>
             )}
+
+            <PantryMark groceries={group.sources.map((source) => source.grocery)} />
           </span>
           <GroceryPrice line={lineOfGroup(group)} />
         </button>

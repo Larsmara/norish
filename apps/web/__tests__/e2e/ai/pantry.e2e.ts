@@ -312,7 +312,7 @@ test("adding a recipe teaches the Pantry a staple, and a kept line on the list s
     .toEqual(["chicken breast", "garlic", "olive oil"]);
 });
 
-test("a switch loads no page; a first switch to the Pantry reads it once; the views and switches after it read nothing realtime keeps current nor config", async () => {
+test("a switch loads no page and reads nothing realtime keeps current nor config; the list arrives with the Pantry", async () => {
   // The list's reads, and the Pantry's, which the subscriptions keep current while mounted.
   const keptCurrent = [
     "groceries.list",
@@ -368,7 +368,7 @@ test("a switch loads no page; a first switch to the Pantry reads it once; the vi
   await page.getByRole("button", { name: "View Mode" }).click();
   await page.getByRole("menuitem", { name: "By Store" }).click();
   await showsView("store");
-  // A full load of the list seeds only the list, so the Pantry is read on its first visit.
+  // A full load of the list brings the Pantry too, which marks the foods it keeps.
   await page.getByRole("tab", { name: "Pantry" }).click();
   await expect(keptRow("olive oil")).toBeVisible();
   await page.getByRole("tab", { name: "List" }).click();
@@ -381,6 +381,6 @@ test("a switch loads no page; a first switch to the Pantry reads it once; the vi
   await page.waitForTimeout(1_000);
   page.off("request", noteRead);
 
-  expect(reads).toEqual(["pantry.list"]);
+  expect(reads).toEqual([]);
   expect(pageLoads).toEqual([]);
 });

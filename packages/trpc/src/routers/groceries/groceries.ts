@@ -39,6 +39,7 @@ import {
   otherFoods,
   parseEditedGrocery,
   rememberStorePreference,
+  shoppingListData,
   toggleGroceriesData,
 } from "./groceries-helpers";
 import {
@@ -52,6 +53,8 @@ import {
 const list = authedProcedure.query(async ({ ctx }) => {
   return listGroceriesData(ctx);
 });
+
+const shoppingList = authedProcedure.query(({ ctx }) => shoppingListData(ctx));
 
 const names = authedProcedure.query(({ ctx }) => listGroceryNamesData(ctx));
 
@@ -617,6 +620,7 @@ const markAllDone = authedProcedure
 export const groceriesProcedures = router({
   list,
   names,
+  shoppingList,
   create,
   update,
   toggle,

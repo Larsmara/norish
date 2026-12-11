@@ -17,6 +17,7 @@ import {
   findIngredientIdsAmong,
 } from "@norish/db/repositories/ingredient-catalogue";
 import { listJunkFolds } from "@norish/db/repositories/ingredient-junk-pile";
+import { findIngredientAncestors } from "@norish/db/repositories/ingredient-relocation";
 import {
   fileUndecidedMint,
   listParentlessMintsSpelledWith,
@@ -35,6 +36,7 @@ import {
   joinedParts,
   noteAt,
   notedParts,
+  pluralOfLanguage,
   spellingKeys,
   spellingRules,
   wholeSpellingKeys,
@@ -472,16 +474,62 @@ function laterPieces(clean: string, rules: ResolverRules): Spelling[] {
     .map((piece) => spellingOf(piece, rules));
 }
 
-/** The known foods among a comma list's later pieces; the others are preparation ("diced"). */
-function knownFoodsIn(
-  pieces: readonly Spelling[],
+/**
+ * `matchKnown` for a comma list's later piece, which may describe the first food ("persille,
+ * fersk"): a plural guessed onto it must be one in the language of the food it would find.
+ */
+function matchLater(
+  piece: Spelling,
   known: ReadonlyMap<string, IngredientAliasRow>
-): IngredientAliasRow[] {
-  return pieces.flatMap((piece) => {
-    const alias = matchKnown(piece, known);
+): IngredientAliasRow | undefined {
+  const singulars = inflectedReadings(piece.key, piece.rules);
+  const inflected = piece.inflected.filter((reading) => {
+    const row = known.get(reading);
 
-    return alias ? [alias] : [];
+    return (
+      row &&
+      (singulars.includes(reading) || pluralOfLanguage(piece.key, reading, row.locale, piece.rules))
+    );
   });
+
+  return matchKnown({ ...piece, inflected }, known);
+}
+
+/** What a comma list's later known foods say: a kind of its first food, and foods beside it. */
+interface LaterFoods {
+  kind: IngredientAliasRow | null;
+  more: IngredientAliasRow[];
+}
+
+/**
+ * The known foods among comma lists' later pieces; the others are preparation ("diced"). One filed
+ * under the first food says which kind of it the line means ("pasta, spaghetti"); the others join it.
+ */
+async function laterFoods(
+  lists: ReadonlyMap<Spelling, Spelling[]>,
+  known: ReadonlyMap<string, IngredientAliasRow>
+): Promise<Map<Spelling, LaterFoods>> {
+  const found = [...lists].flatMap(([spelling, pieces]) => {
+    // Only the whole text as written, known, is no list.
+    if (known.has(spelling.fold)) return [];
+    const foods = pieces.flatMap((piece) => matchLater(piece, known) ?? []);
+
+    return foods.length > 0 ? [{ spelling, foods, first: matchRead(spelling, known) }] : [];
+  });
+  const ancestors = await findIngredientAncestors(
+    found.flatMap(({ first, foods }) => (first ? foods.map((food) => food.ingredientId) : []))
+  );
+
+  return new Map(
+    found.map(({ spelling, foods, first }) => {
+      const kind =
+        (first &&
+          foods.find((food) => ancestors.get(food.ingredientId)?.includes(first.ingredientId))) ||
+        null;
+
+      return [spelling, { kind, more: foods.filter((food) => food !== kind) }];
+    })
+  );
 }
 
 /**
@@ -523,15 +571,8 @@ async function readByWords(
       return foods ? [[spelling, foods] as const] : [];
     })
   );
-  // The first piece of a comma list is the food rung 2 reads; the known ones after it join it.
-  // Only the whole text as written, known, is no list.
-  const later = new Map(
-    [...lists].flatMap(([spelling, pieces]) => {
-      const foods = known.has(spelling.fold) ? [] : knownFoodsIn(pieces, known);
-
-      return foods.length > 0 ? [[spelling, foods] as const] : [];
-    })
-  );
+  // The first piece of a comma list is the food rung 2 reads; the ones after it refine or join it.
+  const later = await laterFoods(lists, known);
 
   return { spellings, known, byWords, later };
 }
@@ -561,14 +602,17 @@ async function resolveTexts(
   );
   const resolved = new Map<Spelling, ResolvedFoods>();
   const minted = new Set<string>();
-  // A comma list's later known foods join the foods its first piece names, all needed together.
+  // A comma list's later foods join the foods its first piece names, all needed together; a kind of
+  // the first takes its place.
   const listed = (
     spelling: Spelling,
     foods: IngredientRef[],
     joined: LineJoin | null
   ): ResolvedFoods => {
-    const more = joined === "alternatives" ? [] : (later.get(spelling) ?? []).map(refOf);
-    const all = distinctFoods([...foods, ...more]);
+    const { kind = null, more: beside = [] } = later.get(spelling) ?? {};
+    const more = joined === "alternatives" ? [] : beside.map(refOf);
+    const named = kind && joined !== "alternatives" ? [refOf(kind), ...foods.slice(1)] : foods;
+    const all = distinctFoods([...named, ...more]);
 
     return {
       text: spelling.text,

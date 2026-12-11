@@ -1,16 +1,20 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useTRPC, useTRPCClient } from "../trpc";
+import { useTRPC } from "../trpc";
 
 export function useWeeklyGroceries(weekStart: string) {
   const trpc = useTRPC();
-  const rpc = useTRPCClient();
   const client = useQueryClient();
-  const preview = useMutation({
-    mutationFn: () => rpc.weeklyProposals.groceryPreview.query({ weekStart }),
-  });
+  // A preview is only good for the moment it was read: it is never kept, and never re-read
+  // under the reader, so the token they apply is the one for the changes in front of them.
+  const preview = useQuery(
+    trpc.weeklyProposals.groceryPreview.queryOptions(
+      { weekStart },
+      { gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false, retry: false }
+    )
+  );
   const apply = useMutation(
     trpc.weeklyProposals.groceryApply.mutationOptions({
       onSuccess: async () => {

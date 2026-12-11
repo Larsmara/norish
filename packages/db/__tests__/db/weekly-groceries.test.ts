@@ -14,7 +14,7 @@ import {
   weeklyGroceryPlan,
   withWeeklyGroceryLock,
 } from "@norish/db/repositories/weekly-groceries";
-import { groceries } from "@norish/db/schema";
+import { groceries, weeklyGroceryContributions } from "@norish/db/schema";
 
 import {
   createTestUser,
@@ -55,15 +55,8 @@ beforeEach(async () => {
 
 const preview = (desired: PreparedRequirement[], week = scope) =>
   withWeeklyGroceryLock(week, (tx) => weeklyGroceryPlan(week, desired, tx));
-const apply = (
-  desired: PreparedRequirement[],
-  token: string,
-  week = scope,
-  excluded: string[] = []
-) =>
-  withWeeklyGroceryLock(week, (tx) =>
-    applyWeeklyGroceryPlan(week, userId, desired, token, excluded, tx)
-  );
+const apply = (desired: PreparedRequirement[], token: string, week = scope) =>
+  withWeeklyGroceryLock(week, (tx) => applyWeeklyGroceryPlan(week, userId, desired, token, tx));
 
 describe("weekly grocery persistence", () => {
   it("creates native rows once, even with simultaneous apply requests", async () => {
@@ -128,22 +121,40 @@ describe("weekly grocery persistence", () => {
     );
     expect(await apply(changed, stale.token)).toBeNull();
     const fresh = await preview(changed);
-    expect(fresh.changes.map((change) => change.kind)).toEqual(["preserve"]);
+    expect(fresh.changes.map((change) => change.kind)).toEqual(["conflict"]);
     await apply(changed, fresh.token);
     expect(await getGroceriesByIds([row.id], scope.householdId)).toMatchObject([
       { amount: 123, isDone: true },
     ]);
   });
 
-  it("does not resurrect deleted groceries or acknowledged pantry exclusions", async () => {
+  it("puts a requirement on the list although the Pantry keeps its food", async () => {
+    const desired = [{ ...requirement, pantry: true }];
+    const result = await apply(desired, (await preview(desired)).token);
+    expect(result!.created).toMatchObject([{ amount: 200, isDone: false }]);
+  });
+
+  it("does not resurrect deleted groceries or earlier pantry exclusions", async () => {
     const unknown = {
       ...requirement,
-      key: requirement.key + ":unknown",
+      key: "another-recipe:another-line",
       amount: null,
       pantry: true,
     };
     const desired = [requirement, unknown];
-    const first = await apply(desired, (await preview(desired)).token, scope, [unknown.key]);
+    // An exclusion as dinner.3 recorded it: a contribution that never had a grocery.
+    await getTestDb()
+      .insert(weeklyGroceryContributions)
+      .values({
+        ...scope,
+        key: unknown.key,
+        name: unknown.name,
+        unit: unknown.unit,
+        amount: null,
+        groceryId: null,
+        version: null,
+      });
+    const first = await apply(desired, (await preview(desired)).token);
     expect(first!.created).toHaveLength(1);
     const row = first!.created[0]!;
     await deleteGroceryByIds([{ id: row.id, version: row.version }], scope.householdId);

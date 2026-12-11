@@ -211,6 +211,8 @@ export interface SpellingRules {
   notFoods: ReadonlySet<string>;
   /** Folded [plural ending, singular ending] pairs, the longest plural ending first. */
   inflections: ReadonlyArray<readonly [string, string]>;
+  /** The same pairs by the catalogue language whose plurals they are. */
+  inflectionsOf: ReadonlyMap<string, ReadonlyArray<readonly [string, string]>>;
 }
 
 /** Norish's own ingredient words, until an administrator edits them. */
@@ -266,11 +268,19 @@ export function spellingRules(
   }
 
   const inflections = new Map<string, readonly [string, string]>();
+  const inflectionsOf = new Map<string, Array<readonly [string, string]>>();
 
-  for (const [plural, singular] of languages.flatMap((language) => language.inflections ?? [])) {
-    const pair = [foldName(plural), foldName(singular)] as const;
+  for (const [locale, language] of Object.entries(words ?? {})) {
+    for (const [plural, singular] of language.inflections ?? []) {
+      const pair = [foldName(plural), foldName(singular)] as const;
 
-    if (pair[0] && pair[0] !== pair[1]) inflections.set(pair.join("→"), pair);
+      if (!pair[0] || pair[0] === pair[1]) continue;
+      inflections.set(pair.join("→"), pair);
+
+      for (const code of catalogueLanguagesFor(locale)) {
+        inflectionsOf.set(code, [...(inflectionsOf.get(code) ?? []), pair]);
+      }
+    }
   }
 
   const connectorIn = (fold: string) =>
@@ -309,6 +319,7 @@ export function spellingRules(
     endsBefore: wordsOf((language) => language.endsBefore),
     notFoods: wordsOf((language) => language.notFoods),
     inflections: [...inflections.values()].sort((a, b) => b[0].length - a[0].length),
+    inflectionsOf,
   };
 }
 
@@ -655,6 +666,22 @@ export function inflectedReadings(
   readings.delete(fold);
 
   return [...readings];
+}
+
+/**
+ * Whether `plural`, one of a fold's guessed plurals, is a plural in the language of the spelling it
+ * found: Norwegian "fersk" (fresh) plus a German "en" is not Norwegian "fersken" (peach). A
+ * language with no plural rules of its own, or none known, allows any.
+ */
+export function pluralOfLanguage(
+  fold: string,
+  plural: string,
+  language: string | null,
+  rules: SpellingRules
+): boolean {
+  const own = language ? rules.inflectionsOf.get(language) : undefined;
+
+  return !own || inflectedReadings(fold, { ...rules, inflections: own }, true).includes(plural);
 }
 
 /** Whether two texts name one food by spelling alone, by `keyOf`: plurals and diminutives count. */

@@ -20,7 +20,8 @@
   },
   "item": {
     "unnamedItem": "Namnlös vara",
-    "items": "{count, plural, =0 {Inga varor} one {# vara} other {# varor}}"
+    "items": "{count, plural, =0 {Inga varor} one {# vara} other {# varor}}",
+    "inPantry": "Finns i skafferiet"
   },
   "store": {
     "unsorted": "Osorterat",

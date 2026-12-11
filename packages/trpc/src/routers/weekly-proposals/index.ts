@@ -61,16 +61,8 @@ export const weeklyProposalsRouter = router({
     .input(z.object({ weekStart }))
     .query(({ ctx, input }) => previewWeeklyGroceries(ctx, input.weekStart)),
   groceryApply: authedProcedure
-    .input(
-      z.object({
-        weekStart,
-        token: z.string().length(64),
-        excluded: z.array(z.string()).max(10000),
-      })
-    )
-    .mutation(({ ctx, input }) =>
-      reconcileWeeklyGroceriesData(ctx, input.weekStart, input.token, input.excluded)
-    ),
+    .input(z.object({ weekStart, token: z.string().length(64) }))
+    .mutation(({ ctx, input }) => reconcileWeeklyGroceriesData(ctx, input.weekStart, input.token)),
   get: authedProcedure
     .input(z.object({ weekStart }))
     .query(({ ctx, input }) => getWeeklyProposal(ctx.householdId, input.weekStart)),

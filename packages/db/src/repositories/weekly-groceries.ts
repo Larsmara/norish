@@ -186,7 +186,12 @@ export async function weeklyGroceryPlan(
       JSON.stringify({
         desired,
         applied,
-        current: current.map(({ id, version, isDone }) => ({ id, version, isDone })),
+        current: current.map(({ id, version, isDone, ingredientId }) => ({
+          id,
+          version,
+          isDone,
+          ingredientId,
+        })),
       })
     )
     .digest("hex");
@@ -209,15 +214,13 @@ export async function applyWeeklyGroceryPlan(
   userId: string,
   desired: PreparedRequirement[],
   token: string,
-  excluded: string[],
   tx: DbTransaction
 ) {
   const plan = await weeklyGroceryPlan(scope, desired, tx);
   if (plan.token !== token) return null;
   const byKey = new Map(desired.map((row) => [row.key, row]));
-  const skipped = new Set(excluded);
   const additions: { id: string; groceries: GroceryInsertDto }[] = [];
-  const pending: { requirement: PreparedRequirement; id: string | null }[] = [];
+  const pending: { requirement: PreparedRequirement; id: string }[] = [];
   const updated: Awaited<ReturnType<typeof updateGroceries>> = [];
   const deletedIds: string[] = [];
   async function record(
@@ -249,34 +252,33 @@ export async function applyWeeklyGroceryPlan(
   for (const change of plan.changes) {
     if (change.kind === "add") {
       const requirement = byKey.get(change.next.key)!;
-      const id = skipped.has(requirement.key) && requirement.pantry ? null : crypto.randomUUID();
+      // Every requirement goes on the list; what the Pantry keeps is only marked there.
+      const id = crypto.randomUUID();
       pending.push({ requirement, id });
-      const store =
-        id && requirement.ingredientId
-          ? await findBestIngredientStorePreference(
-              scope.householdId,
-              { id: requirement.ingredientId, name: requirement.name },
-              tx
-            )
-          : null;
-      if (id)
-        additions.push({
-          id,
-          groceries: {
-            householdId: scope.householdId,
-            userId,
-            name: requirement.name,
-            amount: requirement.amount,
-            unit: requirement.unit,
-            ingredientId: requirement.ingredientId,
-            ingredientAliasId: requirement.ingredientAliasId,
-            recipeIngredientId: requirement.recipeIngredientId,
-            recurringGroceryId: null,
-            isDone: false,
-            sortOrder: 0,
-            storeId: store?.preference.storeId ?? null,
-          },
-        });
+      const store = requirement.ingredientId
+        ? await findBestIngredientStorePreference(
+            scope.householdId,
+            { id: requirement.ingredientId, name: requirement.name },
+            tx
+          )
+        : null;
+      additions.push({
+        id,
+        groceries: {
+          householdId: scope.householdId,
+          userId,
+          name: requirement.name,
+          amount: requirement.amount,
+          unit: requirement.unit,
+          ingredientId: requirement.ingredientId,
+          ingredientAliasId: requirement.ingredientAliasId,
+          recipeIngredientId: requirement.recipeIngredientId,
+          recurringGroceryId: null,
+          isDone: false,
+          sortOrder: 0,
+          storeId: store?.preference.storeId ?? null,
+        },
+      });
     } else if (change.kind === "update") {
       const requirement = byKey.get(change.next.key)!;
       const [row] = await updateGroceries(
@@ -315,12 +317,12 @@ export async function applyWeeklyGroceryPlan(
           )
         );
     }
-    // Protected changes stay visible until the household resolves them manually.
+    // A conflict writes nothing: it stays in the preview until the household settles it.
   }
   const made = await createGroceries(additions, scope.householdId, tx);
   const created = new Map(made.created.map((row) => [row.id, row]));
   for (const { requirement, id } of pending) {
-    await record(requirement, id, id ? created.get(id)!.version : null);
+    await record(requirement, id, created.get(id)!.version);
   }
   const finalUpdates = new Map([...updated, ...made.shifted].map((row) => [row.id, row]));
   return { created: made.created, updated: [...finalUpdates.values()], deletedIds };

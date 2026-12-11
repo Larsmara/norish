@@ -50,13 +50,30 @@
     "add": "Add",
     "update": "Update",
     "remove": "Remove",
-    "preserve": "Keep for review",
     "pantry": "In pantry",
-    "exclude": "Leave off list",
-    "protected": "Edited, completed or removed groceries are not overwritten. Review their changed requirements manually.",
+    "onlyConflicts": "Nothing can be applied automatically.",
+    "conflicts": "Needs your attention",
+    "conflictsHint": "Norish has not changed these. Check your list and make the change yourself.",
+    "issue": {
+      "not_added": "Not added",
+      "no_longer_needed": "No longer in the recipes",
+      "changed": "Changed in the recipes"
+    },
+    "cause": {
+      "bought": "Why: {name} is already marked as bought.",
+      "edited": "Why: {name} was edited on your list.",
+      "removed": "Why: {name} was removed from your list."
+    },
+    "action": {
+      "not_added": "Add it yourself if you still need it.",
+      "no_longer_needed": "Remove it from your list if you do not need it.",
+      "changed": "Check your list, and adjust it or add the difference."
+    },
     "unchanged": "No grocery changes needed.",
     "error": "Could not reconcile groceries. Refresh the preview and try again.",
     "success": "Grocery changes applied.",
-    "open": "Open groceries"
+    "generate": "Оновити покупки",
+    "loading": "Завантаження змін…",
+    "close": "Закрити"
   }
 }

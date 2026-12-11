@@ -73,12 +73,13 @@ describe("the groceries layout", () => {
   const list = [
     "groceries.list",
     'ingredients.icons {"ids":["a","b"]}',
+    "pantry.list",
     "stores.aisleLinks",
     "stores.groceryPrices",
     "stores.list",
   ];
 
-  it("seeds the list, its foods' icons, stores, prices and aisles for the list", async () => {
+  it("seeds the list, its foods' icons, the Pantry, stores, prices and aisles for the list", async () => {
     expect(await seededFor("/groceries")).toEqual(list);
     // Without the proxy's header, a load opens on the list, as the root does.
     expect(await seededFor(null)).toEqual(list);

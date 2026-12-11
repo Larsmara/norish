@@ -42,7 +42,7 @@ import {
   setParent,
 } from "@norish/shared-server/ingredients/catalogue";
 import { addToPantry } from "@norish/shared-server/ingredients/pantry";
-import { resolveIngredients } from "@norish/shared-server/ingredients/resolver";
+import { resolveIngredients, resolveLineFoods } from "@norish/shared-server/ingredients/resolver";
 import { buildCatalogueExport } from "@norish/shared-server/ingredients/seed/catalogue-export";
 import {
   applySeedEntries,
@@ -396,6 +396,20 @@ describe("the ingredient catalogue seed", () => {
       await expect(resolve("jam")).resolves.toMatchObject({
         ingredientId: (await ingredientNamed("jam"))!.id,
       });
+    });
+
+    it("reads the Norwegian spellings it adds: chicken stock without chicken, and curly parsley", async () => {
+      await applySeedFile(
+        `${excerpt}\n\nen: chicken broth\n\nen: chicken meat\nnb: kylling\n\nen: parsley\n`
+      );
+      const only = async (name: string) => ({
+        joined: null,
+        foods: [{ ingredientId: (await ingredientNamed(name))!.id }],
+      });
+
+      await expect(
+        resolveLineFoods(["Kraft, kylling", "Kruspersille, fersk"], actor, "upgrade")
+      ).resolves.toMatchObject([await only("chicken broth"), await only("parsley")]);
     });
 
     it("gives steak to beef steak, and takes chicken drumstick off chicken thigh, when the file is applied", async () => {

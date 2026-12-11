@@ -20,7 +20,8 @@
   },
   "item": {
     "unnamedItem": "Produkt bez nazwy",
-    "items": "{count, plural, =0 {Brak produktów} one {# produkt} other {# produktów}}"
+    "items": "{count, plural, =0 {Brak produktów} one {# produkt} other {# produktów}}",
+    "inPantry": "W spiżarni"
   },
   "store": {
     "unsorted": "Nieposortowane",

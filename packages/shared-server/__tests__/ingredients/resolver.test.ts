@@ -42,6 +42,7 @@ import {
   forgetSpellingRules,
   resolveIngredient,
   resolveIngredients,
+  resolveLineFoods,
   writeResolved,
 } from "@norish/shared-server/ingredients/resolver";
 import { DEFAULT_INGREDIENT_WORDS, ingredientAliasFold } from "@norish/shared/lib/spelling-keys";
@@ -898,6 +899,91 @@ describe("ingredient resolver", () => {
         // The first piece is the line's food, new or not; the known ones after it join it.
         { joined: "together", foods: [{ name: "kippendijfilet" }, ...both] },
         { joined: "together", foods: [{ name: "kippendijfilet" }, both[0]] },
+      ]);
+    });
+
+    it("keeps every food a comma line names, whether or not it has an amount", async () => {
+      const ids = Object.fromEntries(
+        await Promise.all(
+          ["salt", "pepper", "olive oil", "butter", "tomatoes", "basil", "onion", "garlic"].map(
+            async (name) => [name, await food(name, "en")] as const
+          )
+        )
+      );
+      const lines = [
+        ["salt", "pepper"],
+        ["olive oil", "butter"],
+        ["tomatoes", "basil"],
+        ["onion", "garlic"],
+      ];
+      const both = lines.map((names) => ({
+        joined: "together",
+        foods: names.map((name) => ({ ingredientId: ids[name] })),
+      }));
+
+      // `saved` gives every line an amount.
+      expect(await saved(lines.map((names) => names.join(", ")))).toMatchObject(both);
+      expect(
+        await resolveLineFoods(
+          lines.map((names) => names.join(", ")),
+          { userId, householdId: testHouseholdOf(userId) }
+        )
+      ).toMatchObject(both);
+    });
+
+    it("splits no Norwegian description by its inflection, and joins what is listed", async () => {
+      const lentils = await food("linser", "nb");
+      const persille = await food("persille", "nb");
+      const peach = await food("fersken", "nb");
+      const salt = await food("salt", "nb");
+      const pepper = await food("pepper", "nb");
+
+      expect(
+        await saved([
+          "Linser, røde, ferske",
+          "Persille, fersk",
+          "Salt og pepper",
+          "Pepper, salt og persille",
+          "Fersken",
+        ])
+      ).toMatchObject([
+        { joined: null, ingredientId: lentils, ingredientName: "Linser, røde, ferske" },
+        { joined: null, ingredientId: persille },
+        { joined: "together", foods: [{ ingredientId: salt }, { ingredientId: pepper }] },
+        {
+          joined: "together",
+          foods: [{ ingredientId: pepper }, { ingredientId: salt }, { ingredientId: persille }],
+        },
+        { joined: null, ingredientId: peach },
+      ]);
+    });
+
+    it("guesses a plural onto the words after a comma only in the found food's language", async () => {
+      const persille = await food("persille", "nb");
+      const peach = await food("fersken", "nb");
+      const salt = await food("salt", "en");
+      const capers = await food("capers", "en");
+      const actor = { userId, householdId: testHouseholdOf(userId) };
+      // "fersk" + German "en" is no Norwegian plural; "caper" + English "s" is an English one.
+      const [fresh, whole, singular] = await resolveLineFoods(
+        ["Persille, fersk", "Persille, fersken", "salt, caper"],
+        actor
+      );
+
+      expect(fresh!.foods.map((one) => one.ingredientId)).toEqual([persille]);
+      expect(whole!.foods.map((one) => one.ingredientId)).toEqual([persille, peach]);
+      expect(singular!.foods.map((one) => one.ingredientId)).toEqual([salt, capers]);
+    });
+
+    it("takes the kind of its first food a comma line names, in place of that food", async () => {
+      const pasta = await mintTestFood(testHouseholdOf(userId), "pasta", { locale: "nb" });
+      const spaghetti = await mintTestFood(testHouseholdOf(userId), "spaghetti", {
+        locale: "nb",
+        parentId: pasta.ingredientId,
+      });
+
+      expect(await saved(["Pasta, spaghetti"])).toMatchObject([
+        { joined: null, ingredientId: spaghetti.ingredientId, ingredientName: "Pasta, spaghetti" },
       ]);
     });
 

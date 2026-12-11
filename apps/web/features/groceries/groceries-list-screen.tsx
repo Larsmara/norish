@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import type { GroceryDto, RecurringGroceryDto, StoreDto } from "@norish/shared/contracts";
 import {
@@ -20,9 +21,11 @@ import { ClearGroceriesModal } from "./components/list/clear-groceries-modal";
 import { GroceryList } from "./components/list/grocery-list";
 import { GroceryListByRecipe } from "./components/list/grocery-list-by-recipe";
 import GrocerySkeleton from "./components/list/grocery-skeleton";
+import { PantryPresence } from "./components/list/pantry-presence";
 import AddGroceryPanel from "./components/panels/add-grocery-panel";
 import EditGroceryPanel from "./components/panels/edit-grocery-panel";
 import { StoreManagerPanel } from "./components/stores/store-manager-panel";
+import { WeeklyReconciliation } from "./components/weekly/weekly-reconciliation";
 
 const NO_IDS: string[] = [];
 
@@ -104,35 +107,38 @@ export function GroceriesListScreen() {
       >
         {/* Grocery list */}
         <div className="flex-1 overflow-y-auto">
-          {viewMode === "store" ? (
-            <GroceryList
-              getRecipeNameForGrocery={getRecipeNameForGrocery}
-              groceries={groceries}
-              groupSimilarIngredients={groupSimilarIngredients}
-              recurringGroceries={recurringGroceries}
-              stores={stores}
-              onClearAllInStore={handleClearAllInStore}
-              onDelete={handleDelete}
-              onClearDoneInStore={clearDoneInStore}
-              onEdit={handleEdit}
-              onMarkAllDoneInStore={markAllDoneInStore}
-              onReorderInStore={reorderGroceriesInStore}
-              onToggle={handleToggle}
-              onToggleGroup={handleToggleGroup}
-            />
-          ) : (
-            <GroceryListByRecipe
-              groceries={groceries}
-              recipeMap={recipeMap}
-              recurringGroceries={recurringGroceries}
-              stores={stores}
-              onClearRecipe={(ids, name) => setClearScope({ kind: "recipe", ids, name })}
-              onDelete={handleDelete}
-              onEdit={handleEdit}
-              onReorder={reorderGroceriesInStore}
-              onToggle={handleToggle}
-            />
-          )}
+          <WeeklyChanges />
+          <PantryPresence>
+            {viewMode === "store" ? (
+              <GroceryList
+                getRecipeNameForGrocery={getRecipeNameForGrocery}
+                groceries={groceries}
+                groupSimilarIngredients={groupSimilarIngredients}
+                recurringGroceries={recurringGroceries}
+                stores={stores}
+                onClearAllInStore={handleClearAllInStore}
+                onDelete={handleDelete}
+                onClearDoneInStore={clearDoneInStore}
+                onEdit={handleEdit}
+                onMarkAllDoneInStore={markAllDoneInStore}
+                onReorderInStore={reorderGroceriesInStore}
+                onToggle={handleToggle}
+                onToggleGroup={handleToggleGroup}
+              />
+            ) : (
+              <GroceryListByRecipe
+                groceries={groceries}
+                recipeMap={recipeMap}
+                recurringGroceries={recurringGroceries}
+                stores={stores}
+                onClearRecipe={(ids, name) => setClearScope({ kind: "recipe", ids, name })}
+                onDelete={handleDelete}
+                onEdit={handleEdit}
+                onReorder={reorderGroceriesInStore}
+                onToggle={handleToggle}
+              />
+            )}
+          </PantryPresence>
         </div>
 
         {/* The add pill is fixed, so the list has to stop above it rather than
@@ -163,6 +169,22 @@ export function GroceriesListScreen() {
         onConfirm={handleClearConfirm}
       />
     </>
+  );
+}
+
+/** The weekly menu's changes to the list, when weekly planning sent the reader here for them. */
+function WeeklyChanges() {
+  const weekStart = useSearchParams().get("week");
+  const router = useRouter();
+
+  if (!weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return null;
+
+  return (
+    <WeeklyReconciliation
+      key={weekStart}
+      weekStart={weekStart}
+      onClose={() => router.replace("/groceries", { scroll: false })}
+    />
   );
 }
 

@@ -20,7 +20,8 @@
   },
   "item": {
     "unnamedItem": "Unavngivet vare",
-    "items": "{count, plural, =0 {Ingen varer} one {# vare} other {# varer}}"
+    "items": "{count, plural, =0 {Ingen varer} one {# vare} other {# varer}}",
+    "inPantry": "I spisekammeret"
   },
   "store": {
     "unsorted": "Usorteret",
