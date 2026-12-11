@@ -111,7 +111,7 @@ repair record; a conflict hid the earlier amount once its row was gone.
 
 Outstanding:
 
-- Owner approval to merge, then separately to deploy.
+- Merged: PR #9 squashed to `fe65b2b2e` on 2026-12-11 (tree identical to the reviewed head `f17607c8e`). Not tagged, built or deployed; steps in `deployment-handoff.md`. Deployment needs the owner's separate authorization.
 - After deployment: owner acceptance on W51, and optionally the repair, run by the owner.
 - Fresh coriander (W51-10): fixed for new entries on this branch (implemented, tested, independently reviewed); the household's existing Pantry entry needs the owner's correction (README) after deployment.
 - Oda cooking time (W51-04): deferred, below.
