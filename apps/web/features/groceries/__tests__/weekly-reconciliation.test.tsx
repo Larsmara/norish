@@ -4,7 +4,7 @@
  */
 import { WeeklyReconciliation } from "@/features/groceries/components/weekly/weekly-reconciliation";
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import "@testing-library/jest-dom";
 
@@ -20,6 +20,7 @@ const added = Array.from({ length: 12 }, (_, index) => ({
   next: flour(index % 2 ? "bread" : "gone", 100 + index),
 }));
 const apply = vi.fn();
+let listRows: Record<string, { name: string; amount: number; unit: string }> = {};
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
@@ -38,7 +39,7 @@ vi.mock("@norish/shared-react/weekly-menu", () => ({
         token: "t",
         pantryKeys: [],
         recipeNames: { bread: "Bread", cake: "Cake" },
-        listRows: { "row-1": { name: "flour", amount: 250, unit: "g" } },
+        listRows,
         changes: [
           ...added,
           {
@@ -60,6 +61,10 @@ vi.mock("@norish/shared-react/weekly-menu", () => ({
 }));
 
 describe("weekly grocery preview", () => {
+  beforeEach(() => {
+    listRows = { "row-1": { name: "flour", amount: 250, unit: "g" } };
+  });
+
   it("counts and lists every change, none held back in a scrolling box", () => {
     render(<WeeklyReconciliation weekStart="2027-03-01" onClose={vi.fn()} />);
     const list = screen.getByTestId("weekly-changes");
@@ -87,5 +92,14 @@ describe("weekly grocery preview", () => {
     // What was once added is not shown as what the list says.
     expect(conflicts.queryByText(/200 g/)).not.toBeInTheDocument();
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("says what was once added where the row is no longer on the list", () => {
+    listRows = {};
+    render(<WeeklyReconciliation weekStart="2027-03-01" onClose={vi.fn()} />);
+    const conflicts = within(screen.getByTestId("weekly-conflicts"));
+
+    expect(conflicts.getByRole("listitem")).toHaveTextContent("200 g flour");
+    expect(conflicts.getByText("recipesAsk:600 g flour")).toBeInTheDocument();
   });
 });

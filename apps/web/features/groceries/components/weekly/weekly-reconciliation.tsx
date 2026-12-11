@@ -110,8 +110,12 @@ export function WeeklyReconciliation({
               return (
                 <li key={`${conflict.issue}:${row.key}`} className="py-2 break-words">
                   <span className="font-medium">{t(`issue.${conflict.issue}`)}: </span>
-                  {/* A changed row's new amount is said below, beside the listed one. */}
-                  {conflict.issue === "changed" ? row.name : format(row)}
+                  {/* A changed row's new amount is said below, beside what was listed. */}
+                  {conflict.issue !== "changed"
+                    ? format(row)
+                    : listed
+                      ? row.name
+                      : format(conflict.previous.requirement)}
                   {pantry(row.key)}
                   {source(row.key)}
                   {listed && <p className="text-sm">{t("onList", { row: format(listed) })}</p>}

@@ -16,7 +16,7 @@ export function DinnerSection() {
   const week = useSearchParams().get("week");
 
   // Weekly planning links to one week's dinners, which shows whatever the preference.
-  if (week && dateKey(parseDateKey(week)) === week) {
+  if (week && /^\d{4}-\d{2}-\d{2}$/.test(week) && dateKey(parseDateKey(week)) === week) {
     return <WeeklyDinners key={week} initialWeek={weekStartOf(week)} />;
   }
   if (mode === "daily") return <TodaysMeals />;

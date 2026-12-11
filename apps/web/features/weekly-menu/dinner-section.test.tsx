@@ -43,8 +43,8 @@ describe("dashboard dinner section", () => {
     expect(screen.getByText("week 2027-03-01")).toBeInTheDocument();
   });
 
-  it("ignores a week that is not a date", () => {
-    search = "week=soon";
+  it.each(["soon", "2027-02-31", "NaN-NaN-NaN"])("ignores %s, which is no date", (week) => {
+    search = `week=${week}`;
     render(<DinnerSection />);
 
     expect(screen.getByText("today")).toBeInTheDocument();

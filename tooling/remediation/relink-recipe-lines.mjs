@@ -98,9 +98,14 @@ export async function preview(recipeIds, log = console.log) {
   }
 
   log(`\n${plan.length} lines can be changed, ${manual.length} need manual attention.`);
-  log(`PLAN ${JSON.stringify({ lines: plan })}`);
+  log(`PLAN ${record({ lines: plan })}`);
 
   return { lines: plan, manual };
+}
+
+/** A record as printed, to be pasted inside single quotes: "baker's yeast" holds none. */
+function record(value) {
+  return JSON.stringify(value).replaceAll("'", "\\u0027");
 }
 
 /** The record's entries for the chosen ids, each once; every id must be in it. */
@@ -190,7 +195,7 @@ export async function apply(plan, lineIds, log = console.log) {
         : "it now reads differently from the preview; run preview again";
     },
     // Printed before the write, so a run interrupted at the commit can still be undone.
-    () => log(`UNDO ${JSON.stringify(undo)}`)
+    () => log(`UNDO ${record(undo)}`)
   );
 
   for (const entry of entries) log(`  "${entry.name}": ${entry.from}  ->  ${entry.to}`);

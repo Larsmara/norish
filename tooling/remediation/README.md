@@ -78,11 +78,15 @@ point.
 ## What a repair does not change
 
 Grocery rows, recurring groceries, pantry contents and recipe text are not
-touched. An Ingredient that an older release created (such as a household's own
+touched. The tool cannot tell a link someone chose on purpose from a wrong one, so
+it writes only the lines you name. A relinked line no longer matches an estimated
+nutrition share recorded for its old food (undo restores the match), and pages
+already open show the change after a reload. An Ingredient that an older release created (such as a household's own
 "Kraft", "Kruspersille" or "Grønnsakbuljong") stays in the catalogue; merge or
 delete it on the Ingredients page if it is unwanted. A household's own spelling
 wins over the catalogue's, so such a line keeps reading as that household's own
-food until it is merged into the catalogue's. Merge first, then preview.
+food until it is merged into the catalogue's. Merge first, then preview. Merging
+into a catalogue food needs a server admin account.
 
 A line's stored unit is part of its text as it was parsed. A line imported before
 dinner.5 as "tablett Grønnsaksbuljong" with no unit keeps that name; edit it in
