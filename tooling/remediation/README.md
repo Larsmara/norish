@@ -105,7 +105,11 @@ automatically. Either correction touches only that food, and the grocery rows ar
   "Koriander". The household's own food stays in the catalogue, unused.
 - **Merge, by a server administrator.** On the Ingredients page merge the household's "Koriander
   frisk" into the catalogue's coriander. Its spellings, recipe lines and Pantry entry then mean
-  coriander. A wrong merge is undone by moving the spelling back out into its own food.
+  coriander, and the household's own food is gone. If the Pantry already held "Koriander", the two
+  entries become one. Only that spelling is merged: another own variant ("Frisk koriander") needs its
+  own merge. A wrong merge is undone by moving the spelling back out into a new food of its own: the
+  spelling, recipe lines and grocery rows go back, but a Pantry entry that was merged into an
+  existing one does not.
 
 Both are tested in `packages/shared-server/__tests__/ingredients/norwegian-lines.test.ts` (the
 first only as far as a new entry goes). Other spellings such as "Basilikum frisk" are not added and

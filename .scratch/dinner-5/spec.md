@@ -87,11 +87,14 @@ Implemented on `feat/dinner-5` from `fa10cd64e`, pull request #9. Not merged, no
 | Repair tool for stored recipe lines | yes | yes, also run in a locally built image | yes (the image run came after) |
 | Review fixes to conflict display, week link and repair records | yes | yes | yes |
 
-Verification on `0ef7e1247`, the last code change: `format:check`, `lint`, `typecheck`, `test:run`
-and `build` passed. E2E: 346 passed, 2 failed and 1 did not run because of one of them; those three
-then passed three times each. The two failures (a phone picker, a recipe card menu) are in screens
-this change does not edit and are taken to be intermittent. All 349 had passed on `a0db192f8`. The
-repository reports no CI checks on the pull request.
+Verification on `00785312f`, the last code change (later commits are documentation only):
+`format:check`, `lint`, `typecheck`, `test:run` and `build` passed. E2E: 348 of 349 passed. The one
+failure was the weekly-dinners test, whose "Add recipe" selector matched several buttons before the
+page settled; it then passed six of six reruns. On `0ef7e1247` two other tests (a phone picker, a
+recipe card menu) failed once and passed three of three reruns. All 349 had passed on `a0db192f8`.
+Three different tests have failed once each across runs and passed on rerun, so they are taken to be
+intermittent; none is a screen this change breaks. The repository reports no CI checks on the pull
+request.
 
 The repair tool, run as its README says against an image built from `0ef7e1247` and a synthetic
 database: the preview listed the two wrong lines, apply changed them, a second preview found
@@ -110,7 +113,7 @@ Outstanding:
 
 - Owner approval to merge, then separately to deploy.
 - After deployment: owner acceptance on W51, and optionally the repair, run by the owner.
-- Fresh coriander (W51-10): fixed for new entries on this branch; the household's existing Pantry entry needs the owner's correction (README) after deployment.
+- Fresh coriander (W51-10): fixed for new entries on this branch (implemented, tested, independently reviewed); the household's existing Pantry entry needs the owner's correction (README) after deployment.
 - Oda cooking time (W51-04): deferred, below.
 
 `norish-mcp` needs no change.

@@ -44,6 +44,7 @@ Known limits:
 - "glass" is not a descriptor, because it is Swedish for ice cream: "Pesto, glass" can read as pesto and ice cream.
 - The words apply whatever the recipe's language, so in rare lines a listed word that is a real item elsewhere is read as a description ("Mehl, malt" loses the malt).
 - A household's own food, created by an earlier release, still wins over a spelling added here. A Pantry entry already made for such a food (such as "Koriander frisk") keeps its own food, which covers nothing else, until the household removes and re-adds the entry as "Koriander", or a server administrator merges that food into coriander on the Ingredients page; see [tooling/remediation](tooling/remediation/README.md).
+- An instance that already ran an earlier dinner.5 build (the seed corrections already at version 6) does not receive the added spellings until its catalogue file changes; production is at version 5 and does.
 - Other "herb frisk" spellings without a comma ("Basilikum frisk") are still unknown foods of their own.
 
 ## dinner.4
