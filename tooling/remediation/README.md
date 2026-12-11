@@ -92,6 +92,25 @@ A line's stored unit is part of its text as it was parsed. A line imported befor
 dinner.5 as "tablett Grønnsaksbuljong" with no unit keeps that name; edit it in
 the recipe editor if it should count tablets.
 
+## A Pantry entry that is its own food ("Koriander frisk")
+
+Before dinner.5 the catalogue had no spelling for fresh coriander written without a comma, so
+"Koriander frisk" became a food of the household's own with no parent, and the Pantry entry for it
+did not cover a grocery "Koriander". The added spellings fix new entries only: a household's own food
+wins over a catalogue spelling, so the existing entry keeps its own food. Nothing here changes it
+automatically. Either correction touches only that food, and the grocery rows are not rewritten
+(whether one is in the Pantry is worked out when the list is shown):
+
+- **In the app, no administrator.** Remove the "Koriander frisk" entry from the Pantry and add
+  "Koriander". The household's own food stays in the catalogue, unused.
+- **Merge, by a server administrator.** On the Ingredients page merge the household's "Koriander
+  frisk" into the catalogue's coriander. Its spellings, recipe lines and Pantry entry then mean
+  coriander. A wrong merge is undone by moving the spelling back out into its own food.
+
+Both are tested in `packages/shared-server/__tests__/ingredients/norwegian-lines.test.ts` (the
+first only as far as a new entry goes). Other spellings such as "Basilikum frisk" are not added and
+stay foods of their own.
+
 ## What needs no repair
 
 - **Tap water** already on the list from a weekly menu leaves it at the next

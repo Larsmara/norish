@@ -91,6 +91,13 @@ export const SPELLING_ADDITIONS: ReadonlyArray<{
   { to: "en:pepper", locale: "nb", spellings: ["pepper, malt"] },
   // The same for "paprika": the ground spice, not the vegetable beside some spice.
   { to: "en:paprika", locale: "nb", spellings: ["paprika, krydder"] },
+  // Fresh coriander written without a comma: the file has no Norwegian spelling for it, so the text
+  // was a food of its own that the Pantry's coriander did not cover.
+  {
+    to: "en:coriander",
+    locale: "nb",
+    spellings: ["koriander frisk", "koriander fersk", "frisk koriander", "fersk koriander"],
+  },
   // Curly parsley, which the file has no entry for.
   { to: "en:parsley", locale: "nb", spellings: ["kruspersille"] },
 ];
@@ -121,7 +128,7 @@ export const OWN_FOODS: ReadonlyArray<{
 
 /**
  * 6: Norwegian chicken and vegetable stock spellings, "olje, raps", "pepper, sort",
- * "pepper, malt", "paprika, krydder", and plant-based cream.
+ * "pepper, malt", "paprika, krydder", fresh coriander, and plant-based cream.
  */
 export const SEED_CORRECTIONS_VERSION = 6;
 

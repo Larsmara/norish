@@ -18,7 +18,7 @@ upstream `v0.28.0-beta`. It adds an optional weekly dinner planning mode on the 
 What changes for the household:
 
 - **Norwegian descriptors.** A word after a comma that describes the food no longer becomes a second food: "Muskatnøtt, malt" is nutmeg, "Rømme, lett" is sour cream, "Pepper, sort" is black pepper, "Olje, raps" is rapeseed oil. This holds after any food name, for a list of words including "fet", "mager", "sur", "små", "malte" and "tint", several of which name a food in another language. Lists of foods are still read as lists. The words are the `descriptors` of the ingredient words configuration.
-- **Added names.** Norwegian spellings of chicken and vegetable stock are one food each. Plant-based cream is its own food, so cream in the Pantry no longer marks it.
+- **Added names.** Norwegian spellings of chicken and vegetable stock are one food each, and so are fresh coriander written "koriander frisk" or "koriander fersk" (either order). Plant-based cream is its own food, so cream in the Pantry no longer marks it.
 - **Tablets** are a counted unit.
 - **Grouping.** Rows of one food that differ only in being large or small, "extra virgin" or "med kvern" are shown as one item. Other qualifiers ("rød", "fersk", "medium") stay apart.
 - **Tap water** is no longer added to the grocery list from a weekly menu. Water added by hand, and bought water such as coconut water, are unaffected.
@@ -43,7 +43,8 @@ Known limits:
 - A word that is a food in the same language as the name before it still reads as a list: "Egg, malt" is egg and malt, because both are English too. "Pepper, malt", "Pepper, sort" and "Paprika, krydder" are spelled in the catalogue.
 - "glass" is not a descriptor, because it is Swedish for ice cream: "Pesto, glass" can read as pesto and ice cream.
 - The words apply whatever the recipe's language, so in rare lines a listed word that is a real item elsewhere is read as a description ("Mehl, malt" loses the malt).
-- A household's own food, created by an earlier release, still wins over a spelling added here.
+- A household's own food, created by an earlier release, still wins over a spelling added here. A Pantry entry already made for such a food (such as "Koriander frisk") keeps its own food, which covers nothing else, until the household removes and re-adds the entry as "Koriander", or a server administrator merges that food into coriander on the Ingredients page; see [tooling/remediation](tooling/remediation/README.md).
+- Other "herb frisk" spellings without a comma ("Basilikum frisk") are still unknown foods of their own.
 
 ## dinner.4
 

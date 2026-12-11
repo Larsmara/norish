@@ -29,7 +29,7 @@ seven W51 recipes (public Oda pages).
 | W51-11 salt does not cover sea salt | intended (Q3) | a generic food never covers a specific one |
 | W51-01, W51-05 | intended | a specific food covers the generic one |
 | W51-04 time differs from Oda's search | **deferred** | Oda publishes two different times; Norish imports the structured one. Evidence below |
-| W51-10 fresh coriander not "in pantry" | **unverified** | depends on the household's pantry entry. One possible cause reproduced, see below |
+| W51-10 fresh coriander not "in pantry" | **confirmed** | the Pantry holds "Koriander frisk", an own food of the household with no parent, not coriander; see below |
 | W51-16 water on the list | confirmed, change approved (Q6) | water is an ordinary requirement |
 | W51-14, W51-12, W51-13, W51-15, W51-17–20 | see ticket 02 | UI |
 
@@ -110,7 +110,7 @@ Outstanding:
 
 - Owner approval to merge, then separately to deploy.
 - After deployment: owner acceptance on W51, and optionally the repair, run by the owner.
-- Fresh coriander and the Pantry (W51-10): needs the production evidence listed below.
+- Fresh coriander (W51-10): fixed for new entries on this branch; the household's existing Pantry entry needs the owner's correction (README) after deployment.
 - Oda cooking time (W51-04): deferred, below.
 
 `norish-mcp` needs no change.
@@ -160,16 +160,28 @@ printed text would need an Oda-specific scraper, which Q8 (a concrete, proportio
 not justify. Not established: which of the two Oda considers right, or that the household compared
 against the printed value rather than Oda's search listing.
 
-## Open: fresh coriander and the Pantry (W51-10)
+## Fresh coriander and the Pantry (W51-10)
 
-Both W51 recipes that use it write plain "Koriander", which reads as coriander. Against the full
-taxonomy, a Pantry entry typed as "Koriander", "Fersk koriander", "Koriander, fersk", "Frisk
-koriander", "Korianderblader", "Fresh coriander" or "cilantro" covers that line. **"Koriander
-fersk"** (no comma) does not: it becomes a new food with no parent. That is one way to get the
-observed miss, not shown to be what happened, so nothing is changed.
+Cause, confirmed with the owner's read-only production evidence (2026-12-11): the Pantry entry is
+"Koriander frisk" (without a comma), a food of the household's own with no parent; the grocery row is
+"Koriander", the catalogue's coriander. The two are different foods and the Pantry's has no
+ancestors, so it covers nothing. No identifiers are recorded here: this repository is public.
 
-Needed, read-only, from the Norish connector: `list_pantry` (the coriander entry's name,
-`ingredientId` and `ancestorIds`) and `get_shopping_list` (name and `ingredientId` of the coriander
-row). If the ids are equal, or the row's id is among the entry's ancestors, the fault is in the
-screen; otherwise it is in how one of the two names was read.
+Reproduced against the dinner.5 resolver and the full Open Food Facts taxonomy: "Koriander frisk",
+"Koriander fersk", "Frisk koriander" and "Fersk koriander" are unknown foods (each would become a
+food of its own); "Koriander, frisk" and "Koriander, fersk" already read as coriander. The earlier
+dinner.5 changes did not cover it.
 
+Fix: four Norwegian spellings added to coriander, in the same list as the stock and pepper spellings
+(`SPELLING_ADDITIONS`). It is the exact-spelling route of Q10, not a new rule. A general "herb frisk"
+rule would make "fresh" a preparation word in every language, so "fresh" and dried foods, and
+"fresh pasta", would read as one: not proportionate here. "Basilikum frisk" and the like stay unknown
+foods, documented.
+
+Existing entry: the household's own food wins over a catalogue spelling, so the added spellings do not
+change it. Correction path (README in `tooling/remediation`): remove the entry and add "Koriander",
+or have a server administrator merge the household's food into coriander. Production was not
+modified. Tested: all four spellings cover a "Koriander" grocery for a new entry (the tests fail
+without the fix); an existing own food is covered after the merge; with the own food in place first,
+the seed adding the spellings changes none of the household's foods or spellings and "Koriander
+frisk" still reads as the own food (a one-off check, not kept as a test).

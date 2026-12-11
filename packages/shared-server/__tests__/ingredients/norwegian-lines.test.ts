@@ -6,9 +6,12 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { testHouseholdOf } from "@norish/db/__tests__/helpers/db-test-helpers";
+import { mintTestFood, testHouseholdOf } from "@norish/db/__tests__/helpers/db-test-helpers";
 import { RepositoryTestBase } from "@norish/db/__tests__/helpers/repository-test-base";
 import { findIngredientAncestors } from "@norish/db/repositories/ingredient-relocation";
+import { listPantryIngredientsByHousehold } from "@norish/db/repositories/pantry";
+import { mergeIngredients } from "@norish/shared-server/ingredients/catalogue";
+import { addToPantry } from "@norish/shared-server/ingredients/pantry";
 import {
   forgetSpellingRules,
   knownLineFoods,
@@ -94,6 +97,9 @@ sv: glass
 
 en: strawberry
 sv: jordgubbar
+
+en: coriander
+nb: koriander
 
 en: reindeer
 de: ren
@@ -191,6 +197,49 @@ describe("Norwegian lines written food, descriptor", () => {
     ]);
     // After a Norwegian name it still only describes.
     await expect(idsOf("Rømme, neve")).resolves.toEqual(await idsOf("rømme"));
+  });
+
+  describe("fresh coriander in the Pantry, written with no comma", () => {
+    const grocery = () => ({ ingredientName: "Koriander" });
+
+    async function pantryHolding(name: string) {
+      await addToPantry(crypto.randomUUID(), { userId, householdId, name });
+
+      return await listPantryIngredientsByHousehold(householdId);
+    }
+
+    it.each(["Koriander frisk", "Koriander fersk", "Frisk koriander", "Fersk koriander"])(
+      "reads %s as coriander, so a Pantry entry so typed covers a 'Koriander' grocery",
+      async (spelling) => {
+        const [coriander] = await idsOf("Koriander");
+        const pantry = await pantryHolding(spelling);
+
+        expect(pantry.map((item) => item.ingredientId)).toEqual([coriander]);
+        expect(
+          pantryIngredientFor(pantry, { ingredientId: coriander, ...grocery() })
+        ).not.toBeNull();
+      }
+    );
+
+    // The household's own food from before wins over the added spelling, so its Pantry entry stays
+    // apart until a server admin merges that food into coriander.
+    it("covers a household's earlier own 'Koriander frisk' once it is merged into coriander", async () => {
+      const [coriander] = await idsOf("Koriander");
+      const own = await mintTestFood(householdId, "Koriander frisk", { locale: "nb" });
+      const before = await pantryHolding("Koriander frisk");
+
+      expect(before.map((item) => item.ingredientId)).toEqual([own.ingredientId]);
+      expect(pantryIngredientFor(before, { ingredientId: coriander, ...grocery() })).toBeNull();
+
+      const admin = { userId, householdId, isServerAdmin: true };
+
+      await mergeIngredients(admin, own.ingredientId, coriander!);
+
+      const after = await listPantryIngredientsByHousehold(householdId);
+
+      expect(after.map((item) => item.ingredientId)).toEqual([coriander]);
+      expect(pantryIngredientFor(after, { ingredientId: coriander, ...grocery() })).not.toBeNull();
+    });
   });
 
   it("keeps plant-based cream apart from cream, which does not mark it as in the pantry", async () => {
