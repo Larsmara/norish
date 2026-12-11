@@ -92,6 +92,9 @@ en: yoghurt
 en: ice cream
 sv: glass
 
+en: strawberry
+sv: jordgubbar
+
 en: reindeer
 de: ren
 `;
@@ -129,6 +132,7 @@ describe("Norwegian lines written food, descriptor", () => {
   it.each([
     ["Muskatnøtt, malt", "muskatnøtt"],
     ["Kanel, malt", "kanel"],
+    ["Muskatnøtt, malte", "muskatnøtt"],
     ["Rømme, lett", "rømme"],
     ["Pepper, sort", "svart pepper"],
     ["Pepper, med kvern", "pepper"],
@@ -143,9 +147,8 @@ describe("Norwegian lines written food, descriptor", () => {
 
   // Norwegian words that name a food in another language, after a name filed as English.
   it.each([
-    ["Yoghurt, glass", "yoghurt"],
     ["Yoghurt, ren", "yoghurt"],
-    ["Pasta, glass", "pasta"],
+    ["Pasta, ren", "pasta"],
   ])("reads %s as the one food %s, though the name is also English", async (line, food) => {
     await expect(idsOf(line)).resolves.toEqual(await idsOf(food));
   });
@@ -170,10 +173,24 @@ describe("Norwegian lines written food, descriptor", () => {
     ["Salt, havsalt", ["havsalt"]],
     // Both are English foods, so the list stands.
     ["Chocolate, malt", ["chocolate", "malt"]],
+    // "glass" is Swedish for ice cream, so it is no descriptor.
+    ["Jordgubbar, glass", ["jordgubbar", "glass"]],
   ])("still reads %s as %j", async (line, foods) => {
     const expected = (await Promise.all(foods.map(idsOf))).flat();
 
     await expect(idsOf(line)).resolves.toEqual(expected);
+  });
+
+  it("keeps a food the household spelled like a descriptor, after an English name", async () => {
+    // "neve" is a handful in Norwegian, and here also something this household buys.
+    await resolveLineFoods(["neve"], { userId, householdId, locale: "en" });
+
+    await expect(idsOf("Chocolate, neve")).resolves.toEqual([
+      ...(await idsOf("chocolate")),
+      ...(await idsOf("neve")),
+    ]);
+    // After a Norwegian name it still only describes.
+    await expect(idsOf("Rømme, neve")).resolves.toEqual(await idsOf("rømme"));
   });
 
   it("keeps plant-based cream apart from cream, which does not mark it as in the pantry", async () => {

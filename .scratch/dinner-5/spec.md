@@ -106,10 +106,15 @@ common food names each followed by one of 40 Norwegian words (3,320 lines):
 
 Two causes: the catalogue files many Norwegian food names only as English ("yoghurt", "egg",
 "salt"), so the words never applied there; and ordinary adjectives and packaging words are foods in
-other languages ("mager", "fin", "sur", "ekstra", "små" → butter, "glass" → ice cream, "ren" →
-reindeer). Both are handled in the existing mechanism: a longer word list, and a language test that
+other languages ("mager", "fin", "sur", "ekstra", "små" → butter, "ren" → reindeer). Both are handled in the existing mechanism: a longer word list, and a language test that
 asks about both words. A wider run (174 words, 14,442 lines) left 97: 76 are "…, salt", a real
-second food. The list was built from these runs, so its coverage of unseen words is unmeasured.
+second food. The list was built from these runs, so its coverage of unseen words is unmeasured; the
+reviewer's own sample found "malte", "kvast" and "neve" unlisted, now added.
+
+A review of this change found two ways it dropped a real item from a list, both fixed: "glass" is
+Swedish for ice cream, so it is no longer a descriptor ("Pesto, glass" can read as two foods); and a
+food the household created under a listed word is kept after a name in another language. Accepted
+limit: the words apply whatever the recipe's language ("Mehl, malt" loses the malt).
 
 ## Deferred: Oda cooking time (W51-04)
 

@@ -504,8 +504,9 @@ const MAY_BE_NORWEGIAN: ReadonlySet<string> = new Set(["da", "sv"]);
 /**
  * Whether a later piece only describes the first food ("muskatnøtt, malt"), though `food` is what
  * another language reads it as. The list stands where the seed knows both in one language the word
- * is no descriptor in ("chocolate, malt"). A household's own spelling says nothing: its language
- * is the one its writer's app was set to.
+ * is no descriptor in ("chocolate, malt"). A first food the household spelled itself names no
+ * language: its is the one its writer's app was set to. A later one the household spelled is kept
+ * unless the first food's language reads the word as a descriptor.
  */
 function describes(
   piece: Spelling,
@@ -515,13 +516,15 @@ function describes(
   const languages = piece.rules.descriptors.get(piece.fold);
 
   if (!languages) return false;
-  if (!first?.seeded || !first.locale || !food.seeded || !food.locale) return true;
+  if (!first?.seeded || !first.locale) return true;
   const ofFirst = catalogueLanguagesFor(first.locale);
   const mayDescribe = ofFirst.some(
     (l) => languages.has(l) || (MAY_BE_NORWEGIAN.has(l) && languages.has("nb"))
   );
 
-  return mayDescribe || !catalogueLanguagesFor(food.locale).some((l) => ofFirst.includes(l));
+  if (mayDescribe || !food.seeded || !food.locale) return mayDescribe;
+
+  return !catalogueLanguagesFor(food.locale).some((l) => ofFirst.includes(l));
 }
 
 /** What a comma list's later known foods say: a kind of its first food, and foods beside it. */
