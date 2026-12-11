@@ -13,6 +13,36 @@ upstream `v0.28.0-beta`. It adds an optional weekly dinner planning mode on the 
 - Recipe origin: newly created editor recipes and normal URL imports receive the native `Manual` tag; explicitly identified AI URL imports receive `AI imported`. Existing and reused recipes are not relabelled. Origin tags are editable catalogue labels, not authorization or deletion evidence.
 - Image imports: decode HTML-escaped signed query separators and try source-page image candidates when the structured parser yields no stored image. Existing image security and size limits remain in force.
 
+## dinner.5
+
+What changes for the household:
+
+- **Norwegian descriptors.** A word after a comma that describes the food no longer becomes a second food: "Muskatnøtt, malt" is nutmeg, "Rømme, lett" is sour cream, "Pepper, sort" is black pepper, "Olje, raps" is rapeseed oil. Lists of foods are still read as lists. The words are the `descriptors` of the ingredient words configuration.
+- **Added names.** Norwegian spellings of chicken and vegetable stock are one food each. Plant-based cream is its own food, so cream in the Pantry no longer marks it.
+- **Tablets** are a counted unit.
+- **Grouping.** Rows of one food that differ only in being large or small, "extra virgin" or "med kvern" are shown as one item. Other qualifiers ("rød", "fersk", "medium") stay apart.
+- **Tap water** is no longer added to the grocery list from a weekly menu. Water added by hand, and bought water such as coconut water, are unaffected.
+- **Amounts** keep up to three decimals, without trailing zeros (0.25 no longer shows as 0.3). The web recipe ingredient lists write them in the reader's number format. Calculations are unchanged.
+- **Grocery counts** show the items visible in the grouped view, and rows in the flat view.
+- **Weekly grocery preview** lists every change with its recipe, says how many there are, and for a row it leaves alone shows what is on the list now beside what the recipes ask for. Applying is still explicit.
+- **Editing an accepted week.** The accepted week has **Edit this week's dinners**, which opens the dinner editor on that week. The accepted proposal itself stays closed.
+- **Icons.** Pepper shows peppercorns rather than a bell pepper, which now has that picture itself. A picture that fails to load shows the fallback icon.
+
+Upgrading:
+
+- No database migration. The upstream files edited for the screen changes are `format-amount.ts`, `unit-localization.ts`, `ingredient-icon.tsx`, `grouped-store-section.tsx` and the three recipe ingredient views.
+- No stored recipe, ingredient link or grocery row is rewritten at startup.
+- The added spellings and plant-based cream arrive with the catalogue refresh queued at startup (or the nightly one).
+- An administrator who has edited the ingredient words or units keeps their version, and so gets neither the descriptors nor the tablet unit until they add them.
+- Lines already stored with a wrong Ingredient stay wrong until repaired by hand: see [tooling/remediation](tooling/remediation/README.md).
+- Rolling back the image to dinner.4 needs no database change. The added spellings stay in the catalogue; dinner.4's catalogue refresh removes plant-based cream if nothing uses it by then.
+
+Known limits:
+
+- A descriptor is only ignored after a food whose catalogue name is Norwegian, Danish or Swedish, or unknown. A first word spelled like English ("Yoghurt, lett") can still read as two foods.
+- Only the listed word pairs are covered: other forms, such as "Paprika, malt" or "Pepper, sort, malt", can still read as two foods.
+- A household's own food, created by an earlier release, still wins over a spelling added here.
+
 ## dinner.4
 
 What changes for the household:

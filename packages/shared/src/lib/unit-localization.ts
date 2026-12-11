@@ -1,6 +1,7 @@
 import type { FlatUnitsMap, UnitsMap } from "@norish/config/zod/server-config";
 
 import type { UnitStyle } from "../contracts/zod/device-preferences";
+import { formatDecimal } from "./format-decimal";
 import { selectUnitForm } from "./unit-form-selector";
 
 /**
@@ -297,8 +298,7 @@ export function createUnitFormatter({
   units: UnitsMap;
   unitStyle?: UnitStyle;
 }) {
-  const toOneDecimal = (amount: number) =>
-    amount % 1 === 0 ? amount.toString() : amount.toFixed(1);
+  const decimal = (amount: number) => formatDecimal(amount, locale);
 
   const formatUnitOnly = (
     unit: string | null | undefined,
@@ -312,15 +312,15 @@ export function createUnitFormatter({
   ): string => {
     const hasAmount = !!amount || amount === 0;
 
-    if (!unit) return hasAmount ? `${toOneDecimal(amount ?? 0)}\u00D7` : "";
+    if (!unit) return hasAmount ? `${decimal(amount ?? 0)}\u00D7` : "";
 
     const localizedUnit = formatUnit(unit, locale, units, amount, unitStyle);
 
     if (!hasAmount) return localizedUnit;
 
     return spaceShortUnits || localizedUnit.length > 2
-      ? `${toOneDecimal(amount ?? 0)} ${localizedUnit}`
-      : `${toOneDecimal(amount ?? 0)}${localizedUnit}`;
+      ? `${decimal(amount ?? 0)} ${localizedUnit}`
+      : `${decimal(amount ?? 0)}${localizedUnit}`;
   };
 
   /** A unitless amount reads as a count ("2×"); a unit longer than two letters gets a space. */

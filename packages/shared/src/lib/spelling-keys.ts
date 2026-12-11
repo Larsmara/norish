@@ -209,6 +209,8 @@ export interface SpellingRules {
   /** The words a name ends before: what it comes in, or a note ("greek yogurt for topping"). */
   endsBefore: ReadonlySet<string>;
   notFoods: ReadonlySet<string>;
+  /** Comma descriptors by `ingredientAliasFold`, each with the catalogue languages it is one in. */
+  descriptors: ReadonlyMap<string, ReadonlySet<string>>;
   /** Folded [plural ending, singular ending] pairs, the longest plural ending first. */
   inflections: ReadonlyArray<readonly [string, string]>;
   /** The same pairs by the catalogue language whose plurals they are. */
@@ -283,6 +285,19 @@ export function spellingRules(
     }
   }
 
+  const descriptors = new Map<string, Set<string>>();
+
+  for (const [locale, language] of Object.entries(words ?? {})) {
+    for (const word of language.descriptors ?? []) {
+      const fold = ingredientAliasFold(word);
+
+      descriptors.set(
+        fold,
+        new Set([...(descriptors.get(fold) ?? []), ...catalogueLanguagesFor(locale)])
+      );
+    }
+  }
+
   const connectorIn = (fold: string) =>
     new Set(
       Object.entries(words ?? {})
@@ -318,6 +333,7 @@ export function spellingRules(
     forms: wordsOf((language) => language.forms),
     endsBefore: wordsOf((language) => language.endsBefore),
     notFoods: wordsOf((language) => language.notFoods),
+    descriptors,
     inflections: [...inflections.values()].sort((a, b) => b[0].length - a[0].length),
     inflectionsOf,
   };

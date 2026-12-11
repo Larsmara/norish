@@ -43,6 +43,8 @@ export interface IngredientAliasRow extends IngredientRef {
   fold: string;
   /** The language the spelling is in, where known: a hint, never a rule. */
   locale: string | null;
+  /** Whether the spelling is the seed's rather than a household's own; read by lookups only. */
+  seeded?: boolean;
 }
 
 /** An Ingredient as a reader of the catalogue sees it. */
@@ -63,6 +65,7 @@ const aliasColumns = {
   fold: ingredientAliases.fold,
   locale: ingredientAliases.locale,
   ingredientId: ingredientAliases.ingredientId,
+  seeded: isInstanceRow(ingredientAliases.householdId),
 };
 
 /** How many folds one lookup carries: an upgrade batch reads every plural of every line. */

@@ -31,7 +31,7 @@ const NO_KEYS: string[] = [];
 interface GroupedStoreSectionProps {
   store: StoreDto | null; // null = Unsorted
   groups: GroceryGroup[];
-  groceries: GroceryDto[]; // Original groceries for this store (for counts)
+  groceries: GroceryDto[]; // Original groceries for this store (whether it has actions)
   recurringGroceries: RecurringGroceryDto[];
   onToggle: (id: string, isDone: boolean) => void;
   onToggleGroup: (ids: string[], isDone: boolean) => void;
@@ -79,9 +79,9 @@ function GroupedStoreSectionComponent({
   // Get container ID for this store
   const containerId = storeId ?? UNSORTED_CONTAINER;
 
-  // Calculate counts from original groceries
-  const activeCount = groceries.filter((g) => !g.isDone).length;
-  const doneCount = groceries.filter((g) => g.isDone).length;
+  // The heading counts the rows the reader sees: a group is left to buy until all of it is bought.
+  const activeCount = groups.filter((g) => !g.allDone).length;
+  const doneCount = groups.length - activeCount;
   // The grouped list shows one row per group and one price on it, so the
   // heading adds up one Line Cost per group rather than per line — what is
   // under the heading is exactly what it sums.

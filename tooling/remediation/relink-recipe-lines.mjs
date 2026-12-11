@@ -1,5 +1,5 @@
-// One-off repair for recipe lines stored with a wrong Ingredient by the reading rules before
-// v0.28.0-beta-dinner.4. Saving a recipe keeps the Ingredient of a line whose text is unchanged,
+// One-off repair for recipe lines stored with a wrong Ingredient by an earlier release's reading
+// rules. Saving a recipe keeps the Ingredient of a line whose text is unchanged,
 // so these links do not correct themselves. See README.md beside this file.
 //
 //   preview <recipeId>...        what would change, ending in a PLAN record (writes nothing)

@@ -495,6 +495,32 @@ function matchLater(
   return matchKnown({ ...piece, inflected }, known);
 }
 
+/**
+ * The catalogue files a spelling several languages share ("kanel") under only the first of them,
+ * so one filed as Danish or Swedish may be the Norwegian word.
+ */
+const MAY_BE_NORWEGIAN: ReadonlySet<string> = new Set(["da", "sv"]);
+
+/**
+ * Whether a later piece only describes the first food ("muskatnøtt, malt"), however another
+ * language reads it. A first food the seed knows in a language the word is no descriptor in
+ * keeps the list ("chocolate, malt"). A household's own spelling says nothing: its language is
+ * the one its writer's app was set to.
+ */
+function describes(piece: Spelling, first: IngredientAliasRow | undefined): boolean {
+  const languages = piece.rules.descriptors.get(piece.fold);
+
+  if (!languages) return false;
+
+  return (
+    !first?.seeded ||
+    !first.locale ||
+    catalogueLanguagesFor(first.locale).some(
+      (l) => languages.has(l) || (MAY_BE_NORWEGIAN.has(l) && languages.has("nb"))
+    )
+  );
+}
+
 /** What a comma list's later known foods say: a kind of its first food, and foods beside it. */
 interface LaterFoods {
   kind: IngredientAliasRow | null;
@@ -512,9 +538,12 @@ async function laterFoods(
   const found = [...lists].flatMap(([spelling, pieces]) => {
     // Only the whole text as written, known, is no list.
     if (known.has(spelling.fold)) return [];
-    const foods = pieces.flatMap((piece) => matchLater(piece, known) ?? []);
+    const first = matchRead(spelling, known);
+    const foods = pieces.flatMap((piece) =>
+      describes(piece, first) ? [] : (matchLater(piece, known) ?? [])
+    );
 
-    return foods.length > 0 ? [{ spelling, foods, first: matchRead(spelling, known) }] : [];
+    return foods.length > 0 ? [{ spelling, foods, first }] : [];
   });
   const ancestors = await findIngredientAncestors(
     found.flatMap(({ first, foods }) => (first ? foods.map((food) => food.ingredientId) : []))

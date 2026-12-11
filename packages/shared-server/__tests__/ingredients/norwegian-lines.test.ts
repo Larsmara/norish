@@ -1,0 +1,189 @@
+// @vitest-environment node
+/**
+ * Norwegian recipe lines written "food, descriptor", read against a seeded catalogue: a
+ * descriptor that is also a food's name elsewhere ("malt") adds no second food, a list of foods
+ * still names each, and the products the taxonomy spells otherwise are one food.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { testHouseholdOf } from "@norish/db/__tests__/helpers/db-test-helpers";
+import { RepositoryTestBase } from "@norish/db/__tests__/helpers/repository-test-base";
+import { findIngredientAncestors } from "@norish/db/repositories/ingredient-relocation";
+import {
+  forgetSpellingRules,
+  knownLineFoods,
+  resolveLineFoods,
+} from "@norish/shared-server/ingredients/resolver";
+import {
+  applySeedEntries,
+  seedEntriesOf,
+} from "@norish/shared-server/ingredients/seed/catalogue-seed";
+import { pantryIngredientFor } from "@norish/shared/lib/pantry";
+
+const taxonomy = `
+en: nutmeg
+nb: muskatnøtt
+
+en: malt
+nb: malt
+
+en: cinnamon
+da: kanel
+
+en: spice
+nb: krydder
+
+en: sour cream
+nb: rømme
+
+en: milk
+nb: melk, lett
+
+en: pepper
+nb: pepper
+
+< en:pepper
+en: black pepper
+nb: svart pepper
+
+en: beer
+nb: øl, sort
+
+en: salt
+nb: salt
+
+< en:salt
+en: sea salt
+nb: havsalt
+
+en: butter
+nb: smør
+
+en: oil
+nb: olje
+
+en: rapeseed
+nb: raps
+
+en: rapeseed oil
+nb: rapsolje
+
+en: cream
+nb: fløte
+
+en: chicken
+nb: kylling
+
+en: chicken broth
+
+en: vegetable broth
+
+en: pasta
+nb: pasta
+
+< en:pasta
+en: spaghetti
+nb: spaghetti
+
+en: chocolate
+`;
+
+describe("Norwegian lines written food, descriptor", () => {
+  const testBase = new RepositoryTestBase("test_norwegian_lines");
+  let userId: string;
+  let householdId: string;
+
+  beforeAll(async () => {
+    await testBase.setup();
+  });
+
+  beforeEach(async () => {
+    const [user] = await testBase.beforeEachTest();
+
+    forgetSpellingRules();
+    userId = user.id;
+    householdId = testHouseholdOf(userId);
+    await applySeedEntries(seedEntriesOf(taxonomy));
+  });
+
+  afterAll(async () => {
+    await testBase.teardown();
+  });
+
+  async function foodsOf(text: string) {
+    const [read] = await knownLineFoods([text], householdId);
+
+    return read?.foods ?? [];
+  }
+
+  const idsOf = async (text: string) => (await foodsOf(text)).map((food) => food.ingredientId);
+
+  it.each([
+    ["Muskatnøtt, malt", "muskatnøtt"],
+    ["Kanel, malt", "kanel"],
+    ["Rømme, lett", "rømme"],
+    ["Pepper, sort", "svart pepper"],
+    ["Pepper, med kvern", "pepper"],
+    ["Olje, raps", "rapsolje"],
+  ])("reads %s as the one food %s", async (line, food) => {
+    await expect(idsOf(line)).resolves.toEqual(await idsOf(food));
+  });
+
+  it("adds no spice to a food it does not know", async () => {
+    await expect(idsOf("Tacomiks, krydder")).resolves.not.toContain((await idsOf("krydder"))[0]);
+  });
+
+  it("still adds no spice once the unknown food was learnt from an English app", async () => {
+    const actor = { userId, householdId, locale: "en" };
+    const [first] = await resolveLineFoods(["Tacomiks, krydder"], actor);
+    const [again] = await resolveLineFoods(["Tacomiks, krydder"], actor);
+
+    expect(first!.foods).toHaveLength(1);
+    expect(again!.foods.map((food) => food.ingredientId)).toEqual(
+      first!.foods.map((food) => food.ingredientId)
+    );
+    await expect(idsOf("Tacomiks, krydder")).resolves.toHaveLength(1);
+  });
+
+  it.each([
+    ["Salt, pepper", ["salt", "pepper"]],
+    ["Salt og pepper", ["salt", "pepper"]],
+    ["Smør eller olje", ["smør", "olje"]],
+    ["Pasta, spaghetti", ["spaghetti"]],
+    ["Salt, havsalt", ["havsalt"]],
+    // An English first food keeps its list: "malt" describes only in Norwegian.
+    ["Chocolate, malt", ["chocolate", "malt"]],
+  ])("still reads %s as %j", async (line, foods) => {
+    const expected = (await Promise.all(foods.map(idsOf))).flat();
+
+    await expect(idsOf(line)).resolves.toEqual(expected);
+  });
+
+  it("keeps plant-based cream apart from cream, which does not mark it as in the pantry", async () => {
+    const [plant] = await idsOf("Fløte, plantebasert");
+    const [cream] = await idsOf("fløte");
+
+    expect(plant).toBeDefined();
+    expect(plant).not.toBe(cream);
+    expect((await findIngredientAncestors([plant!])).get(plant!) ?? []).not.toContain(cream);
+    await expect(idsOf("plantefløte")).resolves.toEqual([plant]);
+    expect(
+      pantryIngredientFor(
+        [{ ingredientId: cream!, ancestorIds: [], name: "fløte" }] as never,
+        {
+          ingredientId: plant!,
+          ingredientName: "Fløte, plantebasert",
+        } as never
+      )
+    ).toBeNull();
+  });
+
+  it.each([
+    ["chicken broth", ["Kraft, kylling", "kyllingkraft", "Kyllingbuljong"]],
+    ["vegetable broth", ["Grønnsaksbuljong", "Grønnsakbuljong"]],
+  ])("reads every Norwegian spelling of %s as that one food", async (food, spellings) => {
+    const expected = await idsOf(food);
+
+    for (const spelling of spellings) await expect(idsOf(spelling)).resolves.toEqual(expected);
+  });
+});

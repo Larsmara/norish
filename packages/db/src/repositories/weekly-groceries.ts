@@ -3,7 +3,10 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { DbTransaction } from "@norish/db/drizzle";
 import type { GroceryInsertDto } from "@norish/shared/contracts/dto/groceries";
-import type { WeeklyRequirement } from "@norish/shared/lib/weekly-grocery-reconciliation";
+import type {
+  ReconciliationChange,
+  WeeklyRequirement,
+} from "@norish/shared/lib/weekly-grocery-reconciliation";
 import { db } from "@norish/db/drizzle";
 import {
   groceries,
@@ -15,6 +18,7 @@ import {
   weeklyMenuItems,
   weeklyProposals,
 } from "@norish/db/schema";
+import { shownAmount } from "@norish/shared/lib/grocery-grouping";
 import { linkedRecipeIds } from "@norish/shared/lib/recipe-links";
 import { reconcileWeeklyGroceries } from "@norish/shared/lib/weekly-grocery-reconciliation";
 
@@ -196,6 +200,74 @@ export async function weeklyGroceryPlan(
     )
     .digest("hex");
   return { changes, token };
+}
+
+/**
+ * What a preview shows beside its changes, and nothing it decides by: the name of each change's
+ * dinner recipe, and what the list says now on the rows that conflicts are about.
+ */
+export async function readWeeklyPreviewContext(
+  scope: WeekScope,
+  changes: ReconciliationChange[],
+  tx: DbTransaction
+) {
+  // A requirement's key starts with its dinner's recipe, which may have left the week since.
+  const recipeIds = new Set<string>();
+  const groceryIds: string[] = [];
+
+  for (const change of changes) {
+    const requirement = change.kind === "remove" ? change.previous.requirement : change.next;
+    const key =
+      requirement?.key ?? (change.kind === "conflict" && change.previous?.requirement.key);
+
+    if (key) recipeIds.add(key.split(":", 1)[0]!);
+    if (change.kind === "conflict" && change.previous?.groceryId) {
+      groceryIds.push(change.previous.groceryId);
+    }
+  }
+
+  const named = recipeIds.size
+    ? await tx
+        .select({ id: recipes.id, name: recipes.name })
+        .from(recipes)
+        .where(
+          and(
+            inArray(recipes.id, [...recipeIds]),
+            await buildPolicyCondition(
+              { householdId: scope.householdId },
+              recipes.householdId,
+              "use",
+              tx
+            )
+          )
+        )
+    : [];
+  const rows = groceryIds.length
+    ? await tx
+        .select()
+        .from(groceries)
+        .where(and(eq(groceries.householdId, scope.householdId), inArray(groceries.id, groceryIds)))
+    : [];
+  const number = (value: string | null) => (value === null ? null : Number(value));
+
+  return {
+    recipeNames: Object.fromEntries(named.map((row) => [row.id, row.name])),
+    listRows: Object.fromEntries(
+      rows.map((row) => [
+        row.id,
+        {
+          name: row.name ?? "",
+          unit: row.unit,
+          amount:
+            shownAmount({
+              unit: row.unit,
+              amount: number(row.amount),
+              purchaseAmount: number(row.purchaseAmount),
+            }) ?? null,
+        },
+      ])
+    ),
+  };
 }
 
 export async function withWeeklyGroceryLock<T>(

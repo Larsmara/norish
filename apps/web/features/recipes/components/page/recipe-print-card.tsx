@@ -4,7 +4,7 @@ import type { SmartMarkdownTimerConfig } from "@/components/shared/smart-markdow
 import Image from "next/image";
 import SmartMarkdownRenderer from "@/components/shared/smart-markdown-renderer";
 import { getNutritionData } from "@/features/recipes/components/read-only";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import type { FullRecipeDTO } from "@norish/shared/contracts";
 import type { AmountDisplayMode } from "@norish/shared/lib/format-amount";
@@ -14,7 +14,11 @@ import type {
 } from "@norish/shared/lib/step-ingredients";
 import { addBasePath } from "@norish/shared/lib/base-path";
 import { reconcileCookingTime } from "@norish/shared/lib/cooking-time";
-import { formatLineAmount, pluralAmount } from "@norish/shared/lib/format-amount";
+import {
+  formatAmountAsDecimal,
+  formatLineAmount,
+  pluralAmount,
+} from "@norish/shared/lib/format-amount";
 import { formatMinutesHM } from "@norish/shared/lib/helpers";
 import { isHeadingText } from "@norish/shared/lib/ingredient-text";
 import { primaryRecipeImage } from "@norish/shared/lib/recipe-media";
@@ -66,6 +70,7 @@ export default function RecipePrintCard({
   timerConfig,
 }: RecipePrintCardProps) {
   const t = useTranslations("recipes.detail");
+  const locale = useLocale();
   const tNutrition = useTranslations("recipes.nutrition");
   const tPrint = useTranslations("recipes.print");
   const image = includePhoto ? primaryRecipeImage(recipe) : null;
@@ -89,7 +94,9 @@ export default function RecipePrintCard({
     <>
       <strong>
         {[
-          formatLineAmount(amount, amountMax, amountMode, unit),
+          formatLineAmount(amount, amountMax, amountMode, unit, (n, unit) =>
+            formatAmountAsDecimal(n, unit, locale)
+          ),
           unit ? formatUnitOnly(unit, pluralAmount({ amount, amountMax })) : "",
         ]
           .filter(Boolean)

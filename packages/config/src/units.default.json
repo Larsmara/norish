@@ -10744,6 +10744,174 @@
       "libry"
     ]
   },
+  "tablet": {
+    "short": [
+      {
+        "locale": "en",
+        "name": "tablet"
+      },
+      {
+        "locale": "de",
+        "name": "Pastille"
+      },
+      {
+        "locale": "nl",
+        "name": "tablet"
+      },
+      {
+        "locale": "ko",
+        "name": "태블릿"
+      },
+      {
+        "locale": "da",
+        "name": "tablet"
+      },
+      {
+        "locale": "it",
+        "name": "pastiglia"
+      },
+      {
+        "locale": "es",
+        "name": "pastilla"
+      },
+      {
+        "locale": "ru",
+        "name": "таблетка"
+      },
+      {
+        "locale": "pl",
+        "name": "pastylka"
+      },
+      {
+        "locale": "no",
+        "name": "tablett"
+      },
+      {
+        "locale": "pt",
+        "name": "pastilha"
+      },
+      {
+        "locale": "bg",
+        "name": "таблетка"
+      },
+      {
+        "locale": "fi",
+        "name": "tabletti"
+      },
+      {
+        "locale": "uk",
+        "name": "таблетка"
+      },
+      {
+        "locale": "sv",
+        "name": "tablett"
+      },
+      {
+        "locale": "ar",
+        "name": "قرص"
+      },
+      {
+        "locale": "cs",
+        "name": "pastilka"
+      },
+      {
+        "locale": "fr",
+        "name": "comprimé"
+      }
+    ],
+    "plural": [
+      {
+        "locale": "en",
+        "name": "tablets"
+      },
+      {
+        "locale": "de",
+        "name": "Pastillen"
+      },
+      {
+        "locale": "nl",
+        "name": "tabletten"
+      },
+      {
+        "locale": "ko",
+        "name": "태블릿"
+      },
+      {
+        "locale": "da",
+        "name": "tabletter"
+      },
+      {
+        "locale": "it",
+        "name": "pastiglie"
+      },
+      {
+        "locale": "es",
+        "name": "pastillas"
+      },
+      {
+        "locale": "ru",
+        "name": "таблетки"
+      },
+      {
+        "locale": "pl",
+        "name": "pastylki"
+      },
+      {
+        "locale": "no",
+        "name": "tabletter"
+      },
+      {
+        "locale": "pt",
+        "name": "pastilhas"
+      },
+      {
+        "locale": "bg",
+        "name": "таблетки"
+      },
+      {
+        "locale": "fi",
+        "name": "tablettia"
+      },
+      {
+        "locale": "uk",
+        "name": "таблетки"
+      },
+      {
+        "locale": "sv",
+        "name": "tabletter"
+      },
+      {
+        "locale": "ar",
+        "name": "أقراص"
+      },
+      {
+        "locale": "cs",
+        "name": "pastilky"
+      },
+      {
+        "locale": "fr",
+        "name": "comprimés"
+      }
+    ],
+    "alternates": [
+      "tablets",
+      "tablett",
+      "tabletter",
+      "tabletten",
+      "tabletti",
+      "tablettia",
+      "таблетки",
+      "таблеток",
+      "pastillas",
+      "pastiglie",
+      "pastilhas",
+      "pastylki",
+      "pastilky",
+      "أقراص",
+      "pastillen",
+      "comprimés"
+    ]
+  },
   "bar": {
     "short": [
       {

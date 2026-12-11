@@ -33,6 +33,14 @@ export function WeeklyReconciliation({
     plan?.pantryKeys.includes(key) && (
       <span className="text-muted ml-2 text-sm">{t("pantry")}</span>
     );
+  // Two recipes ask for lines that read alike, so each says which recipe it comes from.
+  const source = (key: string) => {
+    const name = plan?.recipeNames[key.split(":", 1)[0]!];
+
+    return (
+      <p className="text-muted text-sm">{name ? t("recipe", { name }) : t("recipeUnavailable")}</p>
+    );
+  };
   const refresh = () => {
     apply.reset();
     void preview.refetch();
@@ -61,7 +69,10 @@ export function WeeklyReconciliation({
           {changes.length === 0 && conflicts.length > 0 && (
             <p role="status">{t("onlyConflicts")}</p>
           )}
-          <ul className="divide-border max-h-80 divide-y overflow-y-auto">
+          {changes.length > 0 && (
+            <p className="text-sm font-medium">{t("count", { count: changes.length })}</p>
+          )}
+          <ul className="divide-border divide-y" data-testid="weekly-changes">
             {changes.map((change) => {
               const row = change.kind === "remove" ? change.previous.requirement : change.next;
 
@@ -72,6 +83,7 @@ export function WeeklyReconciliation({
                     ? `${format(change.previous.requirement)} → ${format(change.next)}`
                     : format(row)}
                   {pantry(row.key)}
+                  {source(row.key)}
                 </li>
               );
             })}
@@ -86,20 +98,26 @@ export function WeeklyReconciliation({
           data-testid="weekly-conflicts"
         >
           <h3 className="font-semibold" id="weekly-conflicts">
-            {t("conflicts")}
+            {t("conflicts")} ({conflicts.length})
           </h3>
           <p className="text-muted text-sm">{t("conflictsHint")}</p>
-          <ul className="divide-border mt-2 max-h-80 divide-y overflow-y-auto">
+          <ul className="divide-border mt-2 divide-y">
             {conflicts.map((conflict) => {
               const row = conflict.next ?? conflict.previous.requirement;
+              // What the list says now, which the household may have changed since it was added.
+              const listed = plan?.listRows[conflict.previous?.groceryId ?? ""];
 
               return (
                 <li key={`${conflict.issue}:${row.key}`} className="py-2 break-words">
                   <span className="font-medium">{t(`issue.${conflict.issue}`)}: </span>
-                  {conflict.issue === "changed"
-                    ? `${format(conflict.previous.requirement)} → ${format(conflict.next)}`
-                    : format(row)}
+                  {/* A changed row's new amount is said below, beside the listed one. */}
+                  {conflict.issue === "changed" ? row.name : format(row)}
                   {pantry(row.key)}
+                  {source(row.key)}
+                  {listed && <p className="text-sm">{t("onList", { row: format(listed) })}</p>}
+                  {conflict.issue === "changed" && (
+                    <p className="text-sm">{t("recipesAsk", { row: format(conflict.next) })}</p>
+                  )}
                   <p className="text-muted text-sm">
                     {t(`cause.${conflict.cause}`, { name: conflict.blockedBy.requirement.name })}
                   </p>

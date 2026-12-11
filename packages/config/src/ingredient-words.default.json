@@ -670,6 +670,7 @@
       "båter",
       "staver"
     ],
+    "descriptors": ["fersk", "ferske", "krydder", "lett", "malt", "med kvern", "sort"],
     "inflections": [
       ["ene", ""],
       ["er", ""],

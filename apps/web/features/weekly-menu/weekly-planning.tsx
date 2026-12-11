@@ -165,12 +165,21 @@ export default function WeeklyPlanning() {
                 <p className="text-muted text-sm">{t("planning.counts", { selected, saved })}</p>
               </div>
               {accepted && (
-                <Link
-                  className={buttonVariants({ variant: "primary" })}
-                  href={`/groceries?week=${weekStart}`}
-                >
-                  {t("groceries.generate")}
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  {/* The proposal is closed; the week's dinners are still edited on the dashboard. */}
+                  <Link
+                    className={buttonVariants({ variant: "secondary" })}
+                    href={`/?week=${weekStart}`}
+                  >
+                    {t("planning.editDinners")}
+                  </Link>
+                  <Link
+                    className={buttonVariants({ variant: "primary" })}
+                    href={`/groceries?week=${weekStart}`}
+                  >
+                    {t("groceries.generate")}
+                  </Link>
+                </div>
               )}
               {!accepted && (
                 <div className="flex flex-wrap gap-2">

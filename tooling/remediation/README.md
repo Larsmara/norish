@@ -1,8 +1,10 @@
-# Repairing recipe lines read wrongly before dinner.4
+# Repairing recipe lines read wrongly by earlier releases
 
-Releases before `v0.28.0-beta-dinner.4` could link a recipe line to the wrong
-Ingredient ("Linser, røde, ferske" read as lentils and peach). dinner.4 reads new
-lines correctly, but a stored line keeps its link while its text is unchanged.
+Earlier releases could link a recipe line to the wrong Ingredient: before
+`v0.28.0-beta-dinner.4`, "Linser, røde, ferske" read as lentils and peach; before
+`v0.28.0-beta-dinner.5`, "Muskatnøtt, malt" read as nutmeg and malt, and
+"Fløte, plantebasert" as dairy cream. A newer release reads new lines correctly,
+but a stored line keeps its link while its text is unchanged.
 `relink-recipe-lines.mjs` corrects chosen lines once. It is not part of the
 application and nothing runs it automatically. Its behaviour is tested in
 `packages/shared-server/__tests__/ingredients/relink-recipe-lines.test.ts`.
@@ -10,11 +12,13 @@ application and nothing runs it automatically. Its behaviour is tested in
 ## Before running against production
 
 - The owner has approved this run.
-- dinner.4 is deployed, and there is a current verified backup recovery point.
-- The ingredient catalogue has refreshed since dinner.4 first started. The two
-  spellings dinner.4 adds ("kraft, kylling", "kruspersille") arrive with the
-  nightly refresh, not at boot; until then a preview does not use them. The server
-  logs `Ingredient catalogue seed applied` when it has.
+- The release being repaired to (dinner.5) is deployed, and there is a current
+  verified backup recovery point.
+- The ingredient catalogue has refreshed since that release first started. The
+  spellings and foods a release adds arrive with a catalogue refresh, which is
+  queued at startup and runs nightly, not during startup itself; until then a
+  preview does not use them. The server logs `Ingredient catalogue seed applied`
+  when it has.
 
 ## Running it
 
@@ -27,7 +31,7 @@ relink() {
   docker exec -i -w /app/apps/web <norish container> \
     node --import /app/compiled-workspace-hooks.mjs --input-type=module - "$@" \
     < tooling/remediation/relink-recipe-lines.mjs \
-    | tee -a relink-dinner4.log
+    | tee -a relink-dinner5.log
 }
 ```
 
@@ -75,7 +79,18 @@ point.
 
 Grocery rows, recurring groceries, pantry contents and recipe text are not
 touched. An Ingredient that an older release created (such as a household's own
-"Kraft" or "Kruspersille") stays in the catalogue; merge or delete it on the
-Ingredients page if it is unwanted. A household's own spelling wins over the
-catalogue's, so "Kruspersille, fersk" keeps reading as that household's own
-"Kruspersille" (without the peach) until it is merged into parsley.
+"Kraft", "Kruspersille" or "Grønnsakbuljong") stays in the catalogue; merge or
+delete it on the Ingredients page if it is unwanted. A household's own spelling
+wins over the catalogue's, so such a line keeps reading as that household's own
+food until it is merged into the catalogue's. Merge first, then preview.
+
+A line's stored unit is part of its text as it was parsed. A line imported before
+dinner.5 as "tablett Grønnsaksbuljong" with no unit keeps that name; edit it in
+the recipe editor if it should count tablets.
+
+## What needs no repair
+
+- **Tap water** already on the list from a weekly menu leaves it at the next
+  **Update groceries**, if the row is open and unedited; a bought or edited row
+  stays and is listed under **Needs your attention**.
+- **Grouping**, amount formatting and counts are computed when shown.

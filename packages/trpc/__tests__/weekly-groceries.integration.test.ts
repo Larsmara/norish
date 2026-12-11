@@ -253,6 +253,50 @@ describe("an accepted week's groceries", () => {
     expect(await (await as(groceries, stranger)).shoppingList()).toEqual([]);
   });
 
+  it("names each change's recipe and what the list says now on a row in conflict", async () => {
+    const { bread, cake } = await acceptedWeek();
+    const first = await preview();
+
+    expect(first.recipeNames).toEqual({ [bread]: "Bread", [cake]: "Cake" });
+    expect(first.listRows).toEqual({});
+    await apply(first.token);
+
+    const flour = await row("flour", "gram");
+
+    await repository.updateGroceries(
+      [{ id: flour.id, version: flour.version, amount: 250 }],
+      await householdId()
+    );
+    await setServings(bread, 6);
+
+    const next = await preview();
+    const conflict = next.changes.find(
+      (change) => change.kind === "conflict" && change.next?.name === "flour"
+    );
+
+    // 600 g is what the recipes ask for, 200 g what was added, 250 g what the list says.
+    expect(conflict).toMatchObject({ next: { amount: 600 }, previous: { groceryId: flour.id } });
+    expect(next.listRows[flour.id]).toEqual({ name: "flour", amount: 250, unit: "gram" });
+    expect(next.recipeNames[bread]).toBe("Bread");
+    // Reading it changed nothing, and the same preview reads the same token.
+    expect((await row("flour", "gram")).amount).toBe(250);
+    expect((await preview()).token).toBe(next.token);
+  });
+
+  it("still names the recipe of a dinner taken out of the week", async () => {
+    const { bread } = await acceptedWeek();
+
+    await reconcile();
+    const dinners = await as(menu, cook);
+    const dinner = (await dinners.list({ weekStart: WEEK })).find((it) => it.recipeId === bread)!;
+
+    await dinners.remove({ id: dinner.id });
+    const { changes, recipeNames } = await preview();
+
+    expect(changes.map((change) => change.kind)).toEqual(["remove", "remove"]);
+    expect(recipeNames).toEqual({ [bread]: "Bread" });
+  });
+
   it("moves a row to the Ingredient its recipe line was repaired to name", async () => {
     const owner = await helpers.testHouseholdOf(cook.id);
     const peach = await helpers.mintTestFood(owner, "peach");
@@ -297,5 +341,96 @@ describe("an accepted week's groceries", () => {
     await reconcile();
     expect((await list()).map((it) => it.ingredientId)).toEqual([parsley.ingredientId]);
     expect((await preview()).changes).toEqual([]);
+  });
+
+  async function acceptOne(recipeId: string) {
+    const proposals = await as(weekly, cook);
+    const read = async () => (await proposals.get({ weekStart: WEEK }))!;
+
+    await proposals.create({ weekStart: WEEK, recipeIds: [recipeId] });
+    const proposal = await read();
+
+    await proposals.edit({
+      weekStart: WEEK,
+      version: proposal.version,
+      edit: {
+        kind: "update",
+        itemId: proposal.items[0]!.id,
+        selected: true,
+        saveRecipe: false,
+        targetServings: 2,
+        planningNote: null,
+      },
+    });
+    await proposals.accept({ weekStart: WEEK, version: (await read()).version });
+  }
+
+  it("adds no tap water, and leaves water typed by hand on the list", async () => {
+    const soup = await recipe("Soup", 2, [
+      ["Vann", 2, "deciliter"],
+      ["Vann, varmt", 1, "deciliter"],
+      ["kaldt vann", 1, "deciliter"],
+      ["coconut water", 3, "deciliter"],
+    ]);
+
+    await acceptOne(soup);
+    await (
+      await as(groceries, cook)
+    ).create([{ name: "water", amount: 1, unit: "liter", isDone: false, storeId: null }]);
+    await reconcile();
+
+    expect(await rows()).toEqual(["coconut water 3 deciliter", "water 1 liter"]);
+  });
+
+  it.each([
+    ["removes an untouched", false, []],
+    ["keeps and reports an edited", true, ["Vann 5 deciliter"]],
+  ])("%s water row an earlier release generated", async (_, edited, left) => {
+    const soup = await recipe("Soup", 2, []);
+    const line = await helpers.insertTestRecipeLine({
+      recipeId: soup,
+      name: "Vann",
+      amount: "2",
+      unit: "deciliter",
+      systemUsed: "metric",
+    });
+
+    await acceptOne(soup);
+    // As an earlier release applied it, with the water among the requirements.
+    const { applyWeeklyGroceryPlan, weeklyGroceryPlan, withWeeklyGroceryLock } =
+      await import("@norish/db/repositories/weekly-groceries");
+    const scope = { householdId: await householdId(), weekStart: WEEK };
+    const desired = [
+      {
+        key: `${soup}:${line.id}`,
+        name: "Vann",
+        amount: 2,
+        unit: "deciliter",
+        recipeIngredientId: line.id,
+        ingredientId: null,
+        ingredientAliasId: null,
+        pantry: false,
+      },
+    ];
+
+    await withWeeklyGroceryLock(scope, async (tx) => {
+      const { token } = await weeklyGroceryPlan(scope, desired, tx);
+
+      await applyWeeklyGroceryPlan(scope, cook.id, desired, token, tx);
+    });
+    if (edited) {
+      const water = await row("Vann");
+
+      await repository.updateGroceries(
+        [{ id: water.id, version: water.version, amount: 5 }],
+        scope.householdId
+      );
+    }
+
+    expect((await preview()).changes.map((change) => change.kind)).toEqual([
+      edited ? "conflict" : "remove",
+    ]);
+    await reconcile();
+    expect(await rows()).toEqual(left);
   });
 });

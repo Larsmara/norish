@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { useIngredientIconAddress } from "@norish/shared-react/ingredients";
 import { useHiddenItemVisibility } from "@norish/shared-react/reader";
 import { addBasePath } from "@norish/shared/lib/base-path";
@@ -48,7 +50,10 @@ function IconPicture({
   placeholder = false,
   className = "",
 }: { address: string | null; reading: boolean } & Shown) {
-  if (!address) {
+  // The address whose picture failed to load, so another one is still tried.
+  const [failed, setFailed] = useState<string | null>(null);
+
+  if (!address || address === failed) {
     if (placeholder) {
       return (
         <span
@@ -85,6 +90,7 @@ function IconPicture({
       decoding="async"
       loading="lazy"
       src={addBasePath(address)}
+      onError={() => setFailed(address)}
     />
   );
 }

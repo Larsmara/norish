@@ -357,7 +357,7 @@ describe("createUnitFormatter", () => {
     });
 
     expect(abbreviated.formatAmountUnit(500, "gram")).toBe("500g");
-    expect(abbreviated.formatAmountUnit(1.25, "tablespoon")).toBe("1.3 tbsp");
+    expect(abbreviated.formatAmountUnit(1.25, "tablespoon")).toBe("1.25 tbsp");
     expect(formatAmountUnit(500, "gram")).toBe("500 grams");
   });
 
@@ -378,6 +378,15 @@ describe("createUnitFormatter", () => {
     expect(formatAmountUnit(0, null)).toBe("0\u00D7");
     expect(formatAmountUnit(null, null)).toBe("");
     expect(formatAmountUnit(null, "cup")).toBe("cup");
+  });
+
+  it("shows up to three decimals, with the reader's decimal mark", () => {
+    const norwegian = createUnitFormatter({ locale: "no", units: unitsConfig as UnitsMap });
+
+    expect(formatAmountUnit(0.25, null)).toBe("0.25\u00D7");
+    expect(formatAmountUnit(0.1 + 0.2, null)).toBe("0.3\u00D7");
+    expect(norwegian.formatAmountUnit(0.25, null)).toBe("0,25\u00D7");
+    expect(norwegian.formatAmountUnit(0.125, null)).toBe("0,125\u00D7");
   });
 
   it("formats a unit alone, in the reader's style", () => {
