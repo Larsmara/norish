@@ -495,6 +495,38 @@ function matchLater(
   return matchKnown({ ...piece, inflected }, known);
 }
 
+/**
+ * The catalogue files a spelling several languages share ("kanel") under only the first of them,
+ * so one filed as Danish or Swedish may be the Norwegian word.
+ */
+const MAY_BE_NORWEGIAN: ReadonlySet<string> = new Set(["da", "sv"]);
+
+/**
+ * Whether a later piece only describes the first food ("muskatnøtt, malt"), though `food` is what
+ * another language reads it as. The list stands where the seed knows both in one language the word
+ * is no descriptor in ("chocolate, malt"). A first food the household spelled itself names no
+ * language: its is the one its writer's app was set to. A later one the household spelled is kept
+ * unless the first food's language reads the word as a descriptor.
+ */
+function describes(
+  piece: Spelling,
+  first: IngredientAliasRow | undefined,
+  food: IngredientAliasRow
+): boolean {
+  const languages = piece.rules.descriptors.get(piece.fold);
+
+  if (!languages) return false;
+  if (!first?.seeded || !first.locale) return true;
+  const ofFirst = catalogueLanguagesFor(first.locale);
+  const mayDescribe = ofFirst.some(
+    (l) => languages.has(l) || (MAY_BE_NORWEGIAN.has(l) && languages.has("nb"))
+  );
+
+  if (mayDescribe || !food.seeded || !food.locale) return mayDescribe;
+
+  return !catalogueLanguagesFor(food.locale).some((l) => ofFirst.includes(l));
+}
+
 /** What a comma list's later known foods say: a kind of its first food, and foods beside it. */
 interface LaterFoods {
   kind: IngredientAliasRow | null;
@@ -512,9 +544,14 @@ async function laterFoods(
   const found = [...lists].flatMap(([spelling, pieces]) => {
     // Only the whole text as written, known, is no list.
     if (known.has(spelling.fold)) return [];
-    const foods = pieces.flatMap((piece) => matchLater(piece, known) ?? []);
+    const first = matchRead(spelling, known);
+    const foods = pieces.flatMap((piece) => {
+      const food = matchLater(piece, known);
 
-    return foods.length > 0 ? [{ spelling, foods, first: matchRead(spelling, known) }] : [];
+      return food && !describes(piece, first, food) ? [food] : [];
+    });
+
+    return foods.length > 0 ? [{ spelling, foods, first }] : [];
   });
   const ancestors = await findIngredientAncestors(
     found.flatMap(({ first, foods }) => (first ? foods.map((food) => food.ingredientId) : []))

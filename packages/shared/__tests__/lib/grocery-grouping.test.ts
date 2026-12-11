@@ -299,3 +299,59 @@ describe("normalizeUnitForGrouping", () => {
     );
   });
 });
+
+describe("comma qualifiers", () => {
+  const food = (name: string, ingredientId: string, amount: number, unit: string) => ({
+    ...grocery(name, amount, unit),
+    ingredientId,
+  });
+
+  it("groups rows whose qualifiers leave the product the same, keeping each row", () => {
+    const rows = [
+      food("Olivenolje, extra virgin", "olive-oil", 1, "tablespoon"),
+      food("Olivenolje, liten", "olive-oil", 2, "tablespoon"),
+      food("Olivenolje", "olive-oil", 1, "tablespoon"),
+    ];
+    const groups = groupsOf(rows);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ totalAmount: 4, displayUnit: "tablespoon" });
+    expect(groups[0]!.sources.map((source) => source.grocery)).toEqual(rows);
+  });
+
+  it.each([
+    ["Linser, røde", "Linser, grønne"],
+    ["Paprika, rød", "Paprika"],
+    ["Basilikum, fersk", "Basilikum"],
+    ["Linser, store, røde", "Linser"],
+    ["Salsa, medium", "Salsa"],
+    ["Majones, lite", "Majones"],
+  ])("keeps %s and %s apart", (first, second) => {
+    expect(groupsOf([food(first, "one", 1, "stk"), food(second, "one", 1, "stk")])).toHaveLength(2);
+  });
+});
+
+describe("the tablet unit", () => {
+  it.each([
+    "1 tablett Grønnsaksbuljong",
+    "2 tablets vegetable stock",
+    "2 tabletter grønnsaksbuljong",
+  ])("reads %s as a count of tablets", (line) => {
+    expect(parseIngredientLine(line, units)).toMatchObject({ unit: "tablet" });
+  });
+
+  it("keeps tablets apart from pieces and chocolate bars", () => {
+    const groups = groupsOf([
+      grocery("buljong", 1, "tablet"),
+      grocery("buljong", 1, "stk"),
+      grocery("buljong", 1, "bar"),
+      grocery("buljong", 2, "tabletter"),
+    ]);
+
+    expect(shapeOf(groups).map((group) => [group.displayUnit, group.totalAmount])).toEqual([
+      ["tablet", 3],
+      ["piece", 1],
+      ["bar", 1],
+    ]);
+  });
+});

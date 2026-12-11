@@ -1,8 +1,10 @@
-# Repairing recipe lines read wrongly before dinner.4
+# Repairing recipe lines read wrongly by earlier releases
 
-Releases before `v0.28.0-beta-dinner.4` could link a recipe line to the wrong
-Ingredient ("Linser, røde, ferske" read as lentils and peach). dinner.4 reads new
-lines correctly, but a stored line keeps its link while its text is unchanged.
+Earlier releases could link a recipe line to the wrong Ingredient: before
+`v0.28.0-beta-dinner.4`, "Linser, røde, ferske" read as lentils and peach; before
+`v0.28.0-beta-dinner.5`, "Muskatnøtt, malt" read as nutmeg and malt, and
+"Fløte, plantebasert" as dairy cream. A newer release reads new lines correctly,
+but a stored line keeps its link while its text is unchanged.
 `relink-recipe-lines.mjs` corrects chosen lines once. It is not part of the
 application and nothing runs it automatically. Its behaviour is tested in
 `packages/shared-server/__tests__/ingredients/relink-recipe-lines.test.ts`.
@@ -10,11 +12,13 @@ application and nothing runs it automatically. Its behaviour is tested in
 ## Before running against production
 
 - The owner has approved this run.
-- dinner.4 is deployed, and there is a current verified backup recovery point.
-- The ingredient catalogue has refreshed since dinner.4 first started. The two
-  spellings dinner.4 adds ("kraft, kylling", "kruspersille") arrive with the
-  nightly refresh, not at boot; until then a preview does not use them. The server
-  logs `Ingredient catalogue seed applied` when it has.
+- The release being repaired to (dinner.5) is deployed, and there is a current
+  verified backup recovery point.
+- The ingredient catalogue has refreshed since that release first started. The
+  spellings and foods a release adds arrive with a catalogue refresh, which is
+  queued at startup and runs nightly, not during startup itself; until then a
+  preview does not use them. The server logs `Ingredient catalogue seed applied`
+  when it has.
 
 ## Running it
 
@@ -27,7 +31,7 @@ relink() {
   docker exec -i -w /app/apps/web <norish container> \
     node --import /app/compiled-workspace-hooks.mjs --input-type=module - "$@" \
     < tooling/remediation/relink-recipe-lines.mjs \
-    | tee -a relink-dinner4.log
+    | tee -a relink-dinner5.log
 }
 ```
 
@@ -74,8 +78,46 @@ point.
 ## What a repair does not change
 
 Grocery rows, recurring groceries, pantry contents and recipe text are not
-touched. An Ingredient that an older release created (such as a household's own
-"Kraft" or "Kruspersille") stays in the catalogue; merge or delete it on the
-Ingredients page if it is unwanted. A household's own spelling wins over the
-catalogue's, so "Kruspersille, fersk" keeps reading as that household's own
-"Kruspersille" (without the peach) until it is merged into parsley.
+touched. The tool cannot tell a link someone chose on purpose from a wrong one, so
+it writes only the lines you name. A relinked line no longer matches an estimated
+nutrition share recorded for its old food (undo restores the match), and pages
+already open show the change after a reload. An Ingredient that an older release created (such as a household's own
+"Kraft", "Kruspersille" or "Grønnsakbuljong") stays in the catalogue; merge or
+delete it on the Ingredients page if it is unwanted. A household's own spelling
+wins over the catalogue's, so such a line keeps reading as that household's own
+food until it is merged into the catalogue's. Merge first, then preview. Merging
+into a catalogue food needs a server admin account.
+
+A line's stored unit is part of its text as it was parsed. A line imported before
+dinner.5 as "tablett Grønnsaksbuljong" with no unit keeps that name; edit it in
+the recipe editor if it should count tablets.
+
+## A Pantry entry that is its own food ("Koriander frisk")
+
+Before dinner.5 the catalogue had no spelling for fresh coriander written without a comma, so
+"Koriander frisk" became a food of the household's own with no parent, and the Pantry entry for it
+did not cover a grocery "Koriander". The added spellings fix new entries only: a household's own food
+wins over a catalogue spelling, so the existing entry keeps its own food. Nothing here changes it
+automatically. Either correction touches only that food, and the grocery rows are not rewritten
+(whether one is in the Pantry is worked out when the list is shown):
+
+- **In the app, no administrator.** Remove the "Koriander frisk" entry from the Pantry and add
+  "Koriander". The household's own food stays in the catalogue, unused.
+- **Merge, by a server administrator.** On the Ingredients page merge the household's "Koriander
+  frisk" into the catalogue's coriander. Its spellings, recipe lines and Pantry entry then mean
+  coriander, and the household's own food is gone. If the Pantry already held "Koriander", the two
+  entries become one. Only that spelling is merged: another own variant ("Frisk koriander") needs its
+  own merge. A wrong merge is undone by moving the spelling back out into a new food of its own: the
+  spelling, recipe lines and grocery rows go back, but a Pantry entry that was merged into an
+  existing one does not.
+
+Both are tested in `packages/shared-server/__tests__/ingredients/norwegian-lines.test.ts` (the
+first only as far as a new entry goes). Other spellings such as "Basilikum frisk" are not added and
+stay foods of their own.
+
+## What needs no repair
+
+- **Tap water** already on the list from a weekly menu leaves it at the next
+  **Update groceries**, if the row is open and unedited; a bought or edited row
+  stays and is listed under **Needs your attention**.
+- **Grouping**, amount formatting and counts are computed when shown.

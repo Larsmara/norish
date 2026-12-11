@@ -142,6 +142,44 @@ describe("the dinner.4 recipe line repair", () => {
     expect(await listTestIngredientIds()).toEqual(ingredientsBefore);
   });
 
+  it("does exactly what it previewed, finds nothing left to do, and undoes it all", async () => {
+    const { red, fresh } = await wronglyStored();
+    // Everything a line holds but its version, which every write raises.
+    const held = async () => (await lines()).map(({ version: _version, ...line }) => line);
+    const original = await held();
+    const ingredients = await listTestIngredientIds();
+    const { plan, record } = await previewed();
+    const undo = await tool.apply(record, [red, fresh], log);
+    const applied = new Map((await lines()).map((line) => [line.id, line]));
+
+    for (const change of plan.lines as Array<{ id: string; after: { ingredientIds: string[] } }>) {
+      expect(applied.get(change.id)!.foods!.map((food) => food.ingredientId)).toEqual(
+        change.after.ingredientIds
+      );
+    }
+    expect((await tool.preview([recipeId], log)).lines).toEqual([]);
+
+    await tool.restore(JSON.stringify(undo), [], log);
+    expect(await held()).toEqual(original);
+    expect(await listTestIngredientIds()).toEqual(ingredients);
+  });
+
+  it("prints records that can be pasted inside single quotes", async () => {
+    const { red } = await wronglyStored();
+    const name = "Persille, fersk (baker's)";
+
+    await db.update(recipeIngredients).set({ name }).where(eq(recipeIngredients.id, red));
+    const { record } = await previewed();
+
+    output = [];
+    await tool.apply(record, [red], log);
+    const undo = output.find((line) => line.startsWith("UNDO "))!;
+
+    expect(record).not.toContain("'");
+    expect(undo).not.toContain("'");
+    await tool.restore(undo, [], log);
+  });
+
   it("applies only the chosen lines, and records what they were and became", async () => {
     const { red, fresh, ids } = await wronglyStored();
     const { record } = await previewed();

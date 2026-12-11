@@ -235,6 +235,11 @@ export const IngredientWordsLanguageSchema = z.object({
   sizes: z.array(z.string()).default([]),
   /** Cuts and forms of a food, after its name: "mango blokjes", "chicken strips". */
   forms: z.array(z.string()).default([]),
+  /**
+   * What a comma may be followed by to describe the food before it, though the
+   * word names a food elsewhere: Norwegian "malt" is ground, not malt.
+   */
+  descriptors: z.array(z.string()).default([]),
   /** Plural and diminutive endings, each with the ending of the form it stands for. */
   inflections: z.array(z.tuple([z.string(), z.string()])).default([]),
 });

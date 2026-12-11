@@ -9,7 +9,7 @@ import type { UnitsMap } from "@norish/config/zod/server-config";
 import type { StepIngredientRefLike } from "@norish/shared/lib/step-ingredients";
 import { useDevicePreference } from "@norish/shared-react/reader";
 import { useAmountDisplayPreference } from "@norish/shared-react/recipes";
-import { formatAmount } from "@norish/shared/lib/format-amount";
+import { formatAmountAsDecimal, formatLineAmount } from "@norish/shared/lib/format-amount";
 import { namesNoFood } from "@norish/shared/lib/ingredient-text";
 import { resolveStepIngredients } from "@norish/shared/lib/step-ingredients";
 import { createUnitFormatter } from "@norish/shared/lib/unit-localization";
@@ -52,6 +52,7 @@ function StepIngredientsRowContent({
   formatUnitOnly,
 }: StepIngredientsRowContentProps) {
   const { mode } = useAmountDisplayPreference();
+  const locale = useLocale();
   const resolved = resolveStepIngredients(
     refs,
     ingredients.map((ingredient) => ({
@@ -74,7 +75,9 @@ function StepIngredientsRowContent({
   return (
     <ul className="flex flex-wrap gap-1.5">
       {resolved.map((item) => {
-        const amount = item.amount != null ? formatAmount(item.amount, mode, item.unit) : "";
+        const amount = formatLineAmount(item.amount ?? null, null, mode, item.unit, (n, unit) =>
+          formatAmountAsDecimal(n, unit, locale)
+        );
         const unit = item.unit ? formatUnitOnly(item.unit, item.amount) : "";
         const label = [amount, unit, item.name].filter(Boolean).join(" ");
 

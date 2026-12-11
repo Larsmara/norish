@@ -39,7 +39,8 @@
     "unavailable": "Oppskrift utilgjengelig",
     "error": "Kunne ikke oppdatere forslaget. Oppdater siden og prøv igjen.",
     "loading": "Laster forslag…",
-    "cleanupFailed": "Ukeplanen er godkjent, men opprydding av oppskrifter mislyktes."
+    "cleanupFailed": "Ukeplanen er godkjent, men opprydding av oppskrifter mislyktes.",
+    "editDinners": "Endre ukens middager"
   },
   "groceries": {
     "title": "Ukens handleliste",
@@ -74,6 +75,11 @@
     "success": "Handlelisten er oppdatert.",
     "generate": "Oppdater handlelisten",
     "loading": "Laster endringer…",
-    "close": "Lukk"
+    "close": "Lukk",
+    "count": "{count, plural, one {# endring} other {# endringer}}",
+    "recipe": "Oppskrift: {name}",
+    "recipeUnavailable": "Oppskriften er ikke lenger tilgjengelig",
+    "onList": "På handlelisten nå: {row}",
+    "recipesAsk": "Oppskriftene ber nå om: {row}"
   }
 }

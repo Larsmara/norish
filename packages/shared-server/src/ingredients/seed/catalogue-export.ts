@@ -118,7 +118,8 @@ export async function buildCatalogueExport(
         id: ingredient.id,
         name: ingredient.name,
         parentId: ingredient.parentId,
-        openFoodFactsId: ingredient.offId,
+        // Norish's own foods carry an id too, which Open Food Facts does not know.
+        openFoodFactsId: ingredient.offId?.startsWith("norish:") ? null : ingredient.offId,
         aliases: byIngredient.get(ingredient.id) ?? [],
         nutritionCodes: ingredient.nutritionCodes,
         nutrition: {

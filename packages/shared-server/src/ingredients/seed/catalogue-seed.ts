@@ -75,13 +75,62 @@ export const SPELLING_ADDITIONS: ReadonlyArray<{
   locale: string;
   spellings: string[];
 }> = [
-  { to: "en:chicken-broth", locale: "nb", spellings: ["kraft, kylling"] },
+  {
+    to: "en:chicken-broth",
+    locale: "nb",
+    spellings: ["kraft, kylling", "kyllingkraft", "kyllingbuljong"],
+  },
+  {
+    to: "en:vegetable-broth",
+    locale: "nb",
+    spellings: ["grønnsaksbuljong", "grønnsakbuljong", "grønnsakskraft"],
+  },
+  { to: "en:rapeseed-oil", locale: "nb", spellings: ["olje, raps"] },
+  // "pepper" is English too, so no descriptor rule can tell that "sort" or "malt" describes it here.
+  { to: "en:black-pepper", locale: "nb", spellings: ["pepper, sort"] },
+  { to: "en:pepper", locale: "nb", spellings: ["pepper, malt"] },
+  // The same for "paprika": the ground spice, not the vegetable beside some spice.
+  { to: "en:paprika", locale: "nb", spellings: ["paprika, krydder"] },
+  // Fresh coriander written without a comma: the file has no Norwegian spelling for it, so the text
+  // was a food of its own that the Pantry's coriander did not cover.
+  {
+    to: "en:coriander",
+    locale: "nb",
+    spellings: ["koriander frisk", "koriander fersk", "frisk koriander", "fersk koriander"],
+  },
   // Curly parsley, which the file has no entry for.
   { to: "en:parsley", locale: "nb", spellings: ["kruspersille"] },
 ];
 
-/** 5: "kraft, kylling" added to chicken broth, "kruspersille" to parsley. */
-export const SEED_CORRECTIONS_VERSION = 5;
+/**
+ * Foods the taxonomy has no entry for at all, seeded as Norish's own where the file has `beside`,
+ * the food their names would otherwise be read as: "fløte, plantebasert" is not cream, nor a kind
+ * of it, so cream in the pantry says nothing about it.
+ */
+export const OWN_FOODS: ReadonlyArray<{
+  offId: string;
+  name: string;
+  beside: string;
+  spellings: Array<{ text: string; locale: string }>;
+}> = [
+  {
+    offId: "norish:plant-cream",
+    name: "plant-based cream",
+    beside: "en:cream",
+    spellings: [
+      { text: "plant-based cream", locale: "en" },
+      { text: "plantefløte", locale: "nb" },
+      { text: "plantebasert fløte", locale: "nb" },
+      { text: "fløte, plantebasert", locale: "nb" },
+    ],
+  },
+];
+
+/**
+ * 6: Norwegian chicken and vegetable stock spellings, "olje, raps", "pepper, sort",
+ * "pepper, malt", "paprika, krydder", fresh coriander, and plant-based cream.
+ */
+export const SEED_CORRECTIONS_VERSION = 6;
 
 /** The entries with each move made where the file has its food: no other entry keeps the spelling. */
 function corrected(entries: readonly SeedEntry[]): SeedEntry[] {
@@ -95,13 +144,31 @@ function corrected(entries: readonly SeedEntry[]): SeedEntry[] {
 
   const moved = entries.flatMap((entry) => entry.aliases.filter((alias) => owner.has(alias.fold)));
 
-  return entries.map((entry) => {
+  const own = OWN_FOODS.filter((food) => offIds.has(food.beside)).map(
+    ({ offId, name, spellings }): SeedEntry => ({
+      offId,
+      name,
+      nameFold: ingredientAliasFold(name),
+      parentOffId: null,
+      nutrition: null,
+      aliases: spellings.map(({ text, locale }) => ({
+        text,
+        fold: ingredientAliasFold(text),
+        locale,
+      })),
+    })
+  );
+  // Its spellings are its own, whatever entry of the file lists one.
+  const claimed = new Set(own.flatMap((food) => food.aliases.map((alias) => alias.fold)));
+  const read = entries.map((entry): SeedEntry => {
     const added = SPELLING_ADDITIONS.filter((addition) => addition.to === entry.offId).flatMap(
       ({ locale, spellings }) =>
         spellings.map((text) => ({ text, fold: ingredientAliasFold(text), locale }))
     );
     const kept = entry.aliases.filter(
-      (alias) => !owner.has(alias.fold) || owner.get(alias.fold) === entry.offId
+      (alias) =>
+        !claimed.has(alias.fold) &&
+        (!owner.has(alias.fold) || owner.get(alias.fold) === entry.offId)
     );
     const gained = moved.filter(
       (alias, index) =>
@@ -119,6 +186,8 @@ function corrected(entries: readonly SeedEntry[]): SeedEntry[] {
       ],
     };
   });
+
+  return [...read, ...own];
 }
 
 /** A taxonomy file, read and folded into the entries the seed applies. */

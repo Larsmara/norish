@@ -5,6 +5,7 @@ import { listPantryIngredientsByHousehold } from "@norish/db/repositories/pantry
 import {
   applyWeeklyGroceryPlan,
   readWeeklyGrocerySource,
+  readWeeklyPreviewContext,
   sourceToken,
   weeklyGroceryPlan,
   withWeeklyGroceryLock,
@@ -20,6 +21,7 @@ import { foodsToBuy, linesAsRead } from "@norish/shared/lib/line-foods";
 import { pantryIngredientFor } from "@norish/shared/lib/pantry";
 import { linkedRecipeIds } from "@norish/shared/lib/recipe-links";
 import { scaleIngredients } from "@norish/shared/lib/scale-ingredients";
+import { isTapWater } from "@norish/shared/lib/tap-water";
 
 import { afterCommit } from "../../after-commit";
 import { noticeGroceries } from "../stores/pricing";
@@ -73,7 +75,7 @@ async function prepare(scope: WeekScope) {
             !lineNamesNoFood({ text: line.name, amount: line.amount }) &&
             !line.name.includes("(id:")
         )
-      );
+      ).filter((line) => !isTapWater(line.ingredientName));
       return scaleIngredients(buy, recipe.servings, dinner.targetServings).map((line) => {
         const amount = line.amountMax ?? line.amount;
         const rounded = amount === null ? null : Math.round(amount * 1000) / 1000;
@@ -108,7 +110,11 @@ export async function previewWeeklyGroceries(ctx: Actor, weekStart: string) {
     const latest = await readWeeklyGrocerySource(scope, tx);
     if (!latest || sourceToken(latest) !== sourceToken(source)) throw conflict();
     const plan = await weeklyGroceryPlan(scope, desired, tx);
-    return { ...plan, pantryKeys: desired.filter((row) => row.pantry).map((row) => row.key) };
+    return {
+      ...plan,
+      ...(await readWeeklyPreviewContext(scope, plan.changes, tx)),
+      pantryKeys: desired.filter((row) => row.pantry).map((row) => row.key),
+    };
   });
 }
 

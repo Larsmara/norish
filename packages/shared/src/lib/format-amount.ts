@@ -1,9 +1,12 @@
 import Fraction from "fraction.js";
 
 import type { AMOUNT_DISPLAY_MODES } from "../contracts/zod/device-preferences";
+import { formatDecimal } from "./format-decimal";
 import { METRIC_UNITS, resolveUnit } from "./units";
 
 export type AmountDisplayMode = (typeof AMOUNT_DISPLAY_MODES)[number];
+
+export { formatDecimal };
 
 /**
  * Unicode fraction symbols for common cooking fractions.
@@ -34,7 +37,7 @@ function toUnicodeFraction(fractionStr: string): string {
   return UNICODE_FRACTIONS[fractionStr] ?? fractionStr;
 }
 
-/** The small metric units read as whole numbers from 10 up and one decimal below. */
+/** The small metric units read as whole numbers from 10 up. */
 const SMALL_METRIC = new Set(["gram", "milligram", "milliliter", "centiliter", "deciliter"]);
 
 function metricId(unit: string | null | undefined) {
@@ -43,33 +46,26 @@ function metricId(unit: string | null | undefined) {
   return id && METRIC_UNITS.has(id) ? id : null;
 }
 
-/** Two decimals below 0.1, and never 0 for an amount that is not. */
-function smallDecimal(num: number): string {
-  const fixed = Number(num.toFixed(2));
-
-  return String(fixed !== 0 ? fixed : Number(num.toPrecision(1)));
-}
-
-/** A decimal without trailing zeros; g and ml are whole from 10 up, else one decimal, and
- * below 0.1 any unit shows two decimals, never 0 for a non-zero amount. */
-export function formatAmountAsDecimal(n: number | null | string, unit?: string | null): string {
+/** A line's amount as a decimal (`formatDecimal`), except that g and ml are whole from 10 up,
+ * as a scaled recipe reads them. */
+export function formatAmountAsDecimal(
+  n: number | null | string,
+  unit?: string | null,
+  locale?: string
+): string {
   if (n == null || n === "") return "";
 
   const num = typeof n === "string" ? parseFloat(n) : n;
 
   if (isNaN(num)) return String(n);
-  if (Number.isInteger(num)) return String(num);
-  if (Math.abs(num) < 0.1) return smallDecimal(num);
 
   const id = metricId(unit);
 
-  if (id && SMALL_METRIC.has(id)) {
-    return Math.abs(num) >= 10 ? String(Math.round(num)) : num.toFixed(1).replace(/\.0$/, "");
+  if (id && SMALL_METRIC.has(id) && Math.abs(num) >= 10) {
+    return formatDecimal(Math.round(num), locale);
   }
 
-  // Remove trailing zeros (e.g., 2.50 -> 2.5); a zero only starts the run when
-  // no zero or point stands before it, so the match never restarts inside one.
-  return num.toFixed(2).replace(/\.0+$|(?<![.0])0+$/, "");
+  return formatDecimal(num, locale);
 }
 
 /**

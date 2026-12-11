@@ -12,7 +12,11 @@ import type { SpellingRules } from "@norish/shared/lib/spelling-keys";
 import { useLoadedSpellingRules } from "@norish/shared-react/config";
 import { useDevicePreference } from "@norish/shared-react/reader";
 import { useAmountDisplayPreference } from "@norish/shared-react/recipes";
-import { formatLineAmount, pluralAmount } from "@norish/shared/lib/format-amount";
+import {
+  formatAmountAsDecimal,
+  formatLineAmount,
+  pluralAmount,
+} from "@norish/shared/lib/format-amount";
 import { namesNoFood } from "@norish/shared/lib/ingredient-text";
 import { sizeOfLine } from "@norish/shared/lib/spelling-keys";
 import { createUnitFormatter } from "@norish/shared/lib/unit-localization";
@@ -58,6 +62,7 @@ function ReadonlyIngredientsListContent({
 }: ReadonlyIngredientsListContentProps) {
   const [uncontrolledChecked, setUncontrolledChecked] = useState<Set<number>>(() => new Set());
   const { mode } = useAmountDisplayPreference();
+  const locale = useLocale();
 
   const checked = controlledCheckedIndices ?? uncontrolledChecked;
 
@@ -100,7 +105,9 @@ function ReadonlyIngredientsListContent({
           return (
             <IngredientLine
               key={it.order}
-              amount={formatLineAmount(it.amount, it.amountMax, mode, it.unit)}
+              amount={formatLineAmount(it.amount, it.amountMax, mode, it.unit, (n, unit) =>
+                formatAmountAsDecimal(n, unit, locale)
+              )}
               icon={it.icon}
               idx={idx}
               ingredientId={it.ingredientId}

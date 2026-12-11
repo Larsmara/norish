@@ -39,7 +39,8 @@
     "unavailable": "Recipe unavailable",
     "error": "Could not update the proposal. Refresh and try again.",
     "loading": "Loading proposal…",
-    "cleanupFailed": "The week was accepted, but recipe cleanup failed."
+    "cleanupFailed": "The week was accepted, but recipe cleanup failed.",
+    "editDinners": "Edit this week's dinners"
   },
   "groceries": {
     "title": "Weekly groceries",
@@ -74,6 +75,11 @@
     "success": "Grocery changes applied.",
     "generate": "Atualizar compras",
     "loading": "Carregando alterações…",
-    "close": "Fechar"
+    "close": "Fechar",
+    "count": "{count, plural, one {# change} other {# changes}}",
+    "recipe": "Recipe: {name}",
+    "recipeUnavailable": "Recipe no longer available",
+    "onList": "On your list now: {row}",
+    "recipesAsk": "The recipes now ask for: {row}"
   }
 }

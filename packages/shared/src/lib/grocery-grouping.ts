@@ -2,6 +2,7 @@ import type { UnitsMap } from "@norish/config/zod/server-config";
 import type { GroceryDto } from "@norish/shared/contracts";
 
 import type { UnitId } from "./units";
+import { foldName } from "./fold-name";
 import { stripBracketed } from "./helpers";
 import { storedUnit } from "./ingredient-line";
 import { foldUnitWord } from "./unit-localization";
@@ -85,14 +86,33 @@ function totalOf(parts: ReadonlyArray<{ amount: number; unit: string }>): {
 }
 
 /**
+ * What follows a comma without changing what is bought ("olivenolje, liten"). Listed here rather
+ * than taken from every language's size words, where "medium" is a salsa's strength.
+ */
+const SAME_PRODUCT: ReadonlySet<string> = new Set(
+  ["extra virgin", "med kvern", "stor", "store", "liten", "små", "large", "small", "big"].map(
+    foldName
+  )
+);
+
+/** Whether a name says after a comma which variant of its food to buy ("linser, røde"). */
+function namesVariant(name: string): boolean {
+  return name
+    .split(",")
+    .slice(1)
+    .map(foldName)
+    .some((piece) => piece && !SAME_PRODUCT.has(piece));
+}
+
+/**
  * Which food each line is, as groups compare it: its Ingredient, so two
  * spellings of one food are one group. A name qualified after a comma ("linser,
  * røde") is a variant its Ingredient may not tell apart, and is only grouped
- * with the same words. A line with no Ingredient yet joins the one its name
- * has, where the name has only one.
+ * with the same words, unless every qualifier leaves the product the same. A
+ * line with no Ingredient yet joins the one its name has, where the name has
+ * only one.
  */
 function foodKeys(groceries: readonly GroceryDto[]): (grocery: GroceryDto) => string {
-  const qualified = (name: string) => name.includes(",");
   const idsByName = new Map<string, Set<string>>();
 
   for (const { name, ingredientId } of groceries) {
@@ -105,7 +125,7 @@ function foodKeys(groceries: readonly GroceryDto[]): (grocery: GroceryDto) => st
   return ({ name, ingredientId }) => {
     const normalized = normalizeIngredientNameForGrouping(name);
 
-    if (qualified(normalized)) return `name:${normalized}`;
+    if (namesVariant(normalized)) return `name:${normalized}`;
     if (ingredientId) return `food:${ingredientId}`;
     const ids = idsByName.get(normalized);
 

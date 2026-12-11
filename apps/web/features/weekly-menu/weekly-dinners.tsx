@@ -132,12 +132,12 @@ function DinnerCard({
 }
 
 /** Downstream: the household's weekly dinner menu, Monday to Sunday. */
-export default function WeeklyDinners() {
+export default function WeeklyDinners({ initialWeek }: { initialWeek?: string }) {
   const t = useTranslations("weeklyMenu");
   const locale = useLocale();
   const today = useReaderToday();
   const currentWeek = weekStartOf(today);
-  const [weekStart, setWeekStart] = useState(currentWeek);
+  const [weekStart, setWeekStart] = useState(initialWeek ?? currentWeek);
   const [pickerOpen, setPickerOpen] = useState(false);
   const menu = useWeeklyMenu(weekStart);
   const taken = useMemo(() => new Set(menu.items.map((i) => i.recipeId)), [menu.items]);

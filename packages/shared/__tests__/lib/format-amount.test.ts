@@ -4,6 +4,7 @@ import {
   formatAmount,
   formatAmountAsDecimal,
   formatAmountAsFraction,
+  formatDecimal,
   formatLineAmount,
   pluralAmount,
 } from "@norish/shared/lib/format-amount";
@@ -33,8 +34,8 @@ describe("formatAmountAsDecimal", () => {
   });
 
   it("drops the point when no decimal is left, and only trailing zeros", () => {
-    expect(formatAmountAsDecimal(2.001)).toBe("2");
-    expect(formatAmountAsDecimal(100.001)).toBe("100");
+    expect(formatAmountAsDecimal(2.0001)).toBe("2");
+    expect(formatAmountAsDecimal(100.0001)).toBe("100");
     expect(formatAmountAsDecimal(10.1)).toBe("10.1");
     expect(formatAmountAsDecimal(100.5)).toBe("100.5");
     expect(formatAmountAsDecimal(0.001)).toBe("0.001");
@@ -47,7 +48,7 @@ describe("formatAmountAsDecimal", () => {
 
   it("handles very small decimals", () => {
     expect(formatAmountAsDecimal(0.25)).toBe("0.25");
-    expect(formatAmountAsDecimal(0.125)).toBe("0.13"); // toFixed(2) rounds
+    expect(formatAmountAsDecimal(0.125)).toBe("0.125");
   });
 });
 
@@ -178,18 +179,50 @@ describe("formatAmount with a unit (#744)", () => {
   it.each(["decimal", "fraction"] as const)("rounds scaled metric amounts in %s mode", (mode) => {
     expect(formatAmount((142 * 37) / 36, mode, "gram")).toBe("146");
     expect(formatAmount((131 * 37) / 36, mode, "g")).toBe("135");
-    expect(formatAmount(2.345, mode, "g")).toBe("2.3");
+    expect(formatAmount(2.345, mode, "g")).toBe("2.345");
+    expect(formatAmount(0.25, mode, "g")).toBe("0.25");
     expect(formatAmount(1.5, mode, "kg")).toBe("1.5");
   });
 
   it("keeps odd denominators out of other units", () => {
-    expect(formatAmount(0.636, "fraction", "cup")).toBe("0.64");
+    expect(formatAmount(0.636, "fraction", "cup")).toBe("0.636");
     expect(formatAmount(1 / 3, "fraction", "cup")).toBe("⅓");
   });
 });
 
+describe("formatDecimal", () => {
+  it.each([
+    [0.25, "0.25", "0,25"],
+    [0.125, "0.125", "0,125"],
+    [2.5, "2.5", "2,5"],
+    [2, "2", "2"],
+    [1.23456, "1.235", "1,235"],
+    [1.9999, "2", "2"],
+    [1500, "1500", "1500"],
+    [0.0001, "0.0001", "0,0001"],
+    [0, "0", "0"],
+  ])("shows %s with up to three decimals and the locale's mark", (amount, en, no) => {
+    expect(formatDecimal(amount, "en")).toBe(en);
+    expect(formatDecimal(amount, "no")).toBe(no);
+  });
+
+  it("takes every locale Norish ships, with Latin digits", () => {
+    expect(formatDecimal(0.25, "de-informal")).toBe("0,25");
+    expect(formatDecimal(0.25, "ar")).toBe("0.25");
+  });
+
+  it("writes a line's decimals in the reader's locale, beside fractions that have a glyph", () => {
+    const norwegian = (n: number | string, unit?: string | null) =>
+      formatAmountAsDecimal(n, unit, "no");
+
+    expect(formatLineAmount(0.25, null, "decimal", "teaspoon", norwegian)).toBe("0,25");
+    expect(formatLineAmount(0.25, null, "fraction", "teaspoon", norwegian)).toBe("¼");
+    expect(formatLineAmount(0.3, 1, "fraction", "teaspoon", norwegian)).toBe("0,3–1");
+  });
+});
+
 describe("small amounts and sixteenths", () => {
-  it("never rounds a non-zero amount to 0, two decimals below 0.1", () => {
+  it("never rounds a non-zero amount to 0", () => {
     expect(formatAmount(0.04, "decimal", "g")).toBe("0.04");
     expect(formatAmount(0.04, "fraction", "ml")).toBe("0.04");
     expect(formatAmount(0.004, "decimal", "g")).toBe("0.004");
@@ -224,7 +257,7 @@ describe("formatLineAmount", () => {
 
   it("shows one amount where both ends read the same", () => {
     expect(formatLineAmount(10, 10.25, "decimal", "gram")).toBe("10");
-    expect(formatLineAmount(1.001, 1.004, "decimal", "cup")).toBe("1");
+    expect(formatLineAmount(1.0001, 1.0004, "decimal", "cup")).toBe("1");
     expect(formatLineAmount(1.001, 1.004, "fraction", "cup")).toBe("1");
   });
 

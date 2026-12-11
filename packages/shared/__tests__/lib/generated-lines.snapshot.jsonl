@@ -78,6 +78,7 @@
 ["0.125 kg Mehl",[0.125,null,"kilogram","Mehl"],[0.125,"kilogram","Mehl"]]
 ["0.125 kroužků flour",[0.125,null,"ring","flour"],[0.125,"ring","flour"]]
 ["0.125 opcional harina",[0.125,null,"optional","harina"],[0.125,"optional","harina"]]
+["0.125 pastilky mouka",[0.125,null,"tablet","mouka"],[0.125,"tablet","mouka"]]
 ["0.125 skivor socker",[0.125,null,"slice","socker"],[0.125,"slice","socker"]]
 ["0.125 una manciata flour",[0.125,null,"handful","flour"],[0.125,"handful","flour"]]
 ["0.125 кружки мука",[0.125,null,"round_slice","мука"],[0.125,"round_slice","мука"]]
@@ -411,6 +412,7 @@
 ["1.000 −1.500 g Mehl",[1,1.5,"gram","Mehl"],[1.5,"gram","Mehl"]]
 ["1.000 〜 1.500 g Mehl",[1,1.5,"gram","Mehl"],[1.5,"gram","Mehl"]]
 ["1.000,5 EL Mehl",[1,null,null,".5 EL Mehl"],[1,null,".5 EL Mehl"]]
+["1.000,5 Pastillen Mehl",[1,null,null,".5 Pastillen Mehl"],[1,null,".5 Pastillen Mehl"]]
 ["1.000,5 blikken bloem",[1,null,null,".5 blikken bloem"],[1,null,".5 blikken bloem"]]
 ["1.000,5 eggs",[1,null,null,".5 eggs"],[1,null,".5 eggs"]]
 ["1.000,5 g Mehl",[1,null,null,".5 g Mehl"],[1,null,".5 g Mehl"]]
@@ -600,6 +602,7 @@
 ["1〜2 eggs",[1,2,null,"eggs"],[2,null,"eggs"]]
 ["2 (400 g) tins tomatoes",[2,null,null,"(400 g) tins tomatoes"],[2,null,"(400 g) tins tomatoes"]]
 ["2 3/4 EL Mehl",[2.75,null,"tablespoon","Mehl"],[2.75,"tablespoon","Mehl"]]
+["2 3/4 Pastille Mehl",[2.75,null,"tablet","Mehl"],[2.75,"tablet","Mehl"]]
 ["2 3/4 a drizzle flour",[2.75,null,"drizzle","flour"],[2.75,"drizzle","flour"]]
 ["2 3/4 bulbes farine",[2.75,null,"bulb","farine"],[2.75,"bulb","farine"]]
 ["2 3/4 eggs",[2.75,null,null,"eggs"],[2.75,null,"eggs"]]
@@ -918,7 +921,6 @@
 ["•⚫1,5 l Milch",[1.5,null,"liter","Milch"],[1.5,"liter","Milch"]]
 ["•⚫½ tsp salt",[0.5,null,"teaspoon","salt"],[0.5,"teaspoon","salt"]]
 ["⅛ EL Mehl",[0.125,null,"tablespoon","Mehl"],[0.125,"tablespoon","Mehl"]]
-["⅛ Ringe Mehl",[0.125,null,"ring","Mehl"],[0.125,"ring","Mehl"]]
 ["⅛ brins farine",[0.125,null,"sprig","farine"],[0.125,"sprig","farine"]]
 ["⅛ eggs",[0.125,null,null,"eggs"],[0.125,null,"eggs"]]
 ["⅛ fl. oz. flour",[0.125,null,"fluid_ounce","flour"],[0.125,"fluid_ounce","flour"]]
@@ -1024,6 +1026,7 @@
 {"stored":{"amount":1,"unit":null,"name":"palaa Mehl"},"read":{"amount":1,"unit":"chunk","name":"Mehl","amountMax":null}}
 {"stored":{"amount":1,"unit":null,"name":"ripausta Mehl"},"read":{"amount":1,"unit":"pinch","name":"Mehl","amountMax":null}}
 {"stored":{"amount":1,"unit":null,"name":"scheutje Mehl"},"read":{"amount":1,"unit":"splash","name":"Mehl","amountMax":null}}
+{"stored":{"amount":1,"unit":null,"name":"tabletten Mehl"},"read":{"amount":1,"unit":"tablet","name":"Mehl","amountMax":null}}
 {"stored":{"amount":1,"unit":null,"name":"tbsp. butter"},"read":{"amount":1,"unit":"tablespoon","name":"butter","amountMax":null}}
 {"stored":{"amount":1,"unit":null,"name":"to 2 cups milk"},"read":{"amount":1,"unit":"cup","name":"milk","amountMax":2}}
 {"stored":{"amount":1,"unit":null,"name":"tot 2 el bloem"},"read":{"amount":1,"unit":"tablespoon","name":"bloem","amountMax":2}}
@@ -1144,6 +1147,7 @@
 {"stored":{"amount":null,"unit":null,"name":"palaa Salz"},"read":{"amount":null,"unit":null,"name":"palaa Salz"}}
 {"stored":{"amount":null,"unit":null,"name":"ripausta Salz"},"read":{"amount":null,"unit":"pinch","name":"Salz"}}
 {"stored":{"amount":null,"unit":null,"name":"scheutje Salz"},"read":{"amount":null,"unit":"splash","name":"Salz"}}
+{"stored":{"amount":null,"unit":null,"name":"tabletten Salz"},"read":{"amount":null,"unit":null,"name":"tabletten Salz"}}
 {"stored":{"amount":null,"unit":null,"name":"vaničku Salz"},"read":{"amount":null,"unit":null,"name":"vaničku Salz"}}
 {"stored":{"amount":null,"unit":null,"name":"x Eier"},"read":{"amount":null,"unit":null,"name":"x Eier"}}
 {"stored":{"amount":null,"unit":null,"name":"zum Garnieren Salz"},"read":{"amount":null,"unit":"for_garnish","name":"Salz"}}

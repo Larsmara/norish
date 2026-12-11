@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Profiler } from "react";
 import { IngredientIcon } from "@/components/ingredients/ingredient-icon";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppRouter } from "@norish/trpc/client";
@@ -217,6 +217,26 @@ describe("IngredientIcon", () => {
     expect(container.childElementCount).toBe(1);
     expect(screen.getByTestId("ingredient-icon-placeholder")).toHaveClass("size-16");
     expect(screen.getByTestId("ingredient-icon-placeholder").querySelector("svg")).not.toBeNull();
+  });
+
+  it("shows the placeholder where the icon's picture fails to load, as for a food with none", () => {
+    const { rerender, unmount } = render(<IngredientIcon placeholder src={ONION_ICON} />);
+
+    fireEvent.error(screen.getByTestId("ingredient-icon"));
+
+    expect(screen.queryByTestId("ingredient-icon")).toBeNull();
+    expect(screen.getByTestId("ingredient-icon-placeholder")).toBeInTheDocument();
+
+    // Another picture is tried again.
+    rerender(<IngredientIcon placeholder src={KOHLRABI_ICON} />);
+    expect(screen.getByTestId("ingredient-icon")).toHaveAttribute("src", KOHLRABI_ICON);
+
+    // Where no placeholder is asked for, a failed picture is left out like a missing one.
+    unmount();
+    const bare = render(<IngredientIcon src={ONION_ICON} />);
+
+    fireEvent.error(screen.getByTestId("ingredient-icon"));
+    expect(bare.container).toBeEmptyDOMElement();
   });
 
   it("shows nothing, placeholder and slot included, to a reader who hid Ingredient Icons", () => {
