@@ -226,6 +226,25 @@ export async function lockStoredLinesTx(
   }));
 }
 
+/**
+ * The food each of these spellings means now, the spellings held until the commit: a merge or an
+ * unmerge moves a spelling to another food under the same id. A spelling that is gone is left out.
+ */
+export async function lockAliasFoodsTx(
+  tx: DbTransaction,
+  aliasIds: readonly string[]
+): Promise<Map<string, string>> {
+  if (aliasIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: ingredientAliases.id, ingredientId: ingredientAliases.ingredientId })
+    .from(ingredientAliases)
+    .where(isAnyOf(ingredientAliases.id, aliasIds, "uuid"))
+    .orderBy(ingredientAliases.id)
+    .for("share");
+
+  return new Map(rows.map((row) => [row.id, row.ingredientId]));
+}
+
 /** Point recipe lines at the foods their text resolved to, over the ones they had. */
 export async function repointLines(
   tx: DbTransaction,

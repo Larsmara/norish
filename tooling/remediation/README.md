@@ -44,9 +44,12 @@ relink() {
    `APPLIED`. Keep the log.
 
    If any chosen line's text, amount or links changed since the preview, or it now
-   reads differently, nothing is written; run the preview again. Running the same
-   apply twice is refused the same way and prints no new `UNDO` record. An `UNDO`
-   record with no `APPLIED` after it means the write may not have committed:
+   reads differently, nothing is written; run the preview again. The same holds if a
+   spelling in the record was moved to another Ingredient (a merge or a split on the
+   Ingredients page), whether it is one the line would keep or one it would lose.
+   Renaming an Ingredient does not count: it is the same Ingredient. Running the
+   same apply twice is refused the same way and prints no new `UNDO` record. An
+   `UNDO` record with no `APPLIED` after it means the write may not have committed:
    preview again to see.
 
 4. **Review the groceries.** On the accepted week, choose **Update groceries** and
@@ -63,8 +66,8 @@ relink() {
 
 `relink restore '<UNDO record>'` puts the old links back for every line in the
 record; add line ids to restore only those. It is refused, writing nothing, if any
-of those lines was changed since the repair, so a later manual correction is never
-overwritten. Then choose **Update groceries** again and review: the same grocery
+of those lines was changed since the repair, or a spelling in the record now means
+another Ingredient, so a later manual correction is never overwritten. Then choose **Update groceries** again and review: the same grocery
 rules apply in reverse. For anything more than that, restore from the recovery
 point.
 

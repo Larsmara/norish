@@ -18,6 +18,7 @@ import {
 import { RepositoryTestBase } from "@norish/db/__tests__/helpers/repository-test-base";
 import { db } from "@norish/db/drizzle";
 import { repointLines } from "@norish/db/repositories/ingredient-cleanup";
+import { moveCatalogueAlias } from "@norish/db/repositories/ingredient-relocation";
 import { recipeIngredients } from "@norish/db/schema";
 import { withResolvedIngredients } from "@norish/shared-server/ingredients/recipe-lines";
 import { forgetSpellingRules } from "@norish/shared-server/ingredients/resolver";
@@ -257,5 +258,64 @@ describe("the dinner.4 recipe line repair", () => {
     await tool.restore(undo, [red], log);
     expect((await foodsOf())[0]).toEqual([ids.lentils.ingredientId, ids.peach.ingredientId]);
     expect((await foodsOf())[1]).toEqual([ids.salt.ingredientId]);
+  });
+
+  /** A person's unmerge: the spelling keeps its id and now means another food. */
+  const moveSpelling = async (spelling: { aliasId: string }, to: { ingredientId: string }) =>
+    await inRepositoryTransaction((tx) =>
+      moveCatalogueAlias(tx, spelling.aliasId, to.ingredientId)
+    );
+
+  it.each(["lentils", "peach"] as const)(
+    "refuses to apply where the %s spelling came to mean another food since the preview",
+    async (moved) => {
+      const { red, ids } = await wronglyStored();
+      const { record } = await previewed();
+
+      await moveSpelling(ids[moved], ids.salt);
+      const after = await lines();
+
+      await expect(tool.apply(record, [red], log)).rejects.toThrow("now means a different food");
+      expect(await lines()).toEqual(after);
+      expect(output.filter((line) => line.startsWith("UNDO "))).toHaveLength(0);
+    }
+  );
+
+  it.each(["lentils", "peach"] as const)(
+    "refuses to undo where the %s spelling came to mean another food since the repair",
+    async (moved) => {
+      const { red, ids } = await wronglyStored();
+      const { record } = await previewed();
+      const undo = JSON.stringify(await tool.apply(record, [red], log));
+
+      await moveSpelling(ids[moved], ids.salt);
+      const after = await lines();
+
+      await expect(tool.restore(undo, [], log)).rejects.toThrow("now means a different food");
+      expect(await lines()).toEqual(after);
+    }
+  );
+
+  it("waits for a spelling being moved while it applies, and then refuses", async () => {
+    const { red, ids } = await wronglyStored();
+    const { record } = await previewed();
+    let commit = () => {};
+    const held = new Promise<void>((resolve) => (commit = resolve));
+    let moved = () => {};
+    const written = new Promise<void>((resolve) => (moved = resolve));
+    const move = inRepositoryTransaction(async (tx) => {
+      await moveCatalogueAlias(tx, ids.lentils.aliasId, ids.salt.ingredientId);
+      moved();
+      await held;
+    });
+
+    await written;
+    const applied = expect(tool.apply(record, [red], log)).rejects.toThrow(
+      "now means a different food"
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    commit();
+    await Promise.all([move, applied]);
   });
 });

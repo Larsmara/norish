@@ -6,8 +6,8 @@
 //   apply '<plan>' <lineId>...   make the chosen lines' changes exactly as the plan shows them
 //   restore '<undo>' [lineId]... put back what an apply changed
 //
-// apply and restore are all or nothing: if any chosen line no longer is as the record says, no line
-// is written. Neither creates an Ingredient.
+// apply and restore are all or nothing: if any chosen line no longer is as the record says, or any
+// spelling in it now means another Ingredient, no line is written. Neither creates an Ingredient.
 import { withTransaction } from "@norish/db/drizzle";
 import {
   findIngredientNamesByIds,
@@ -15,6 +15,7 @@ import {
 } from "@norish/db/repositories/ingredient-aliases";
 import {
   findLinesNamingAFood,
+  lockAliasFoodsTx,
   lockStoredLinesTx,
   repointLines,
 } from "@norish/db/repositories/ingredient-cleanup";
@@ -39,7 +40,10 @@ async function readNow(line) {
 }
 
 const sameLinks = (a, b) => a.joined === b.joined && a.aliasIds.join() === b.aliasIds.join();
-const linksOf = ({ aliasIds, joined }) => ({ aliasIds, joined });
+const linksOf = ({ aliasIds, ingredientIds, joined }) => ({ aliasIds, ingredientIds, joined });
+/** Whether each spelling still means the Ingredient the record names beside it. */
+const sameFoods = ({ aliasIds, ingredientIds }, foods) =>
+  aliasIds.every((id, at) => foods.has(id) && foods.get(id) === ingredientIds?.[at]);
 
 async function namesOf(householdId, ingredientIds, joined) {
   const names = await findIngredientNamesByIds(householdId, ingredientIds);
@@ -65,13 +69,13 @@ export async function preview(recipeIds, log = console.log) {
 
     for (const line of own) {
       const { foods, joined } = stored.get(line.id);
-      const before = { aliasIds: foods.map((food) => food.aliasId), joined };
+      const before = {
+        aliasIds: foods.map((food) => food.aliasId),
+        ingredientIds: foods.map((food) => food.ingredientId),
+        joined,
+      };
       const read = await readNow(line);
-      const from = await namesOf(
-        line.householdId,
-        foods.map((food) => food.ingredientId),
-        joined
-      );
+      const from = await namesOf(line.householdId, before.ingredientIds, joined);
 
       if (!read) {
         manual.push(line.id);
@@ -114,8 +118,9 @@ function chosen(record, lineIds) {
 }
 
 /**
- * In one transaction, with the lines locked: check that each still has the text and the links the
- * record expects, then write its new ones. `check` answers why a line may not be written, or null.
+ * In one transaction, with the lines and the record's spellings locked: check that each line still
+ * has the text and the links the record expects, and each spelling its Ingredient, then write the
+ * new links. `check` answers why a line may not be written, or null.
  */
 async function rewrite(entries, expected, written, check, beforeCommit) {
   await withTransaction(async (tx) => {
@@ -127,6 +132,10 @@ async function rewrite(entries, expected, written, check, beforeCommit) {
         )
       ).map((line) => [line.id, line])
     );
+    const foods = await lockAliasFoodsTx(
+      tx,
+      entries.flatMap(({ before, after }) => [...before.aliasIds, ...after.aliasIds])
+    );
     const refused = [];
 
     for (const entry of entries) {
@@ -137,7 +146,9 @@ async function rewrite(entries, expected, written, check, beforeCommit) {
           ? "its text or amount was edited"
           : !sameLinks(line, entry[expected])
             ? "its ingredients are not what the record expects"
-            : await check(line, entry);
+            : !sameFoods(entry.before, foods) || !sameFoods(entry.after, foods)
+              ? "an ingredient spelling in the record now means a different food"
+              : await check(line, entry);
 
       if (why) refused.push(`  ${entry.id} "${entry.name}": ${why}`);
     }
