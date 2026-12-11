@@ -78,20 +78,42 @@ non-destructive owner acceptance on W51.
 
 ### Results, 2026-12-11
 
-Implemented on `feat/dinner-5` from `fa10cd64e`. `format:check`, `lint`, `typecheck`, `test:run`,
-`build` and all 349 E2E tests passed.
+Implemented on `feat/dinner-5` from `fa10cd64e`, pull request #9. Not merged, not deployed.
 
-Independent review found one serious problem, fixed before that run: raising the resolver's rung
-version would have re-run the startup pass that can merge a household's own foods. Also fixed: a
-descriptor was lost once an unknown food had been learnt from an English app; bracketed "sparkling"
-water counted as tap water; "medium" and "lite" counted as sizes when grouping; the catalogue
-export gave Norish's own food as an Open Food Facts id. The fixes have tests but had no second
-review.
+| Work | Implemented | Tested | Independently reviewed |
+| --- | --- | --- | --- |
+| Ingredient reading, grouping, water, display and weekly preview | yes | yes | yes, two reviews |
+| Descriptor handling after any food name, and its two follow-up fixes | yes | yes | yes |
+| Repair tool for stored recipe lines | yes | yes, also run in a locally built image | yes (the image run came after) |
+| Review fixes to conflict display, week link and repair records | yes | yes | yes |
 
-Not deployed. Not verified: the owner acceptance on W51, and why fresh coriander was not matched by
-the Pantry (it depends on the household's own pantry entry, which was not read), so nothing was
-changed for it. Recipe time from Oda differs because Oda's structured data differs from its page;
-nothing was changed for it either. `norish-mcp` needs no change.
+Verification on `0ef7e1247`, the last code change: `format:check`, `lint`, `typecheck`, `test:run`
+and `build` passed. E2E: 346 passed, 2 failed and 1 did not run because of one of them; those three
+then passed three times each. The two failures (a phone picker, a recipe card menu) are in screens
+this change does not edit and are taken to be intermittent. All 349 had passed on `a0db192f8`. The
+repository reports no CI checks on the pull request.
+
+The repair tool, run as its README says against an image built from `0ef7e1247` and a synthetic
+database: the preview listed the two wrong lines, apply changed them, a second preview found
+nothing, a second apply was refused, and restore brought both back. The image was built with Podman,
+which needed two Dockerfile instructions rewritten (`COPY --parents`, a `RUN` heredoc), and the
+command used `podman exec` for `docker exec`.
+
+Found by review and fixed: raising the resolver's rung version would have re-run the startup pass
+that can merge a household's own foods; a descriptor was lost once an unknown food had been learnt
+from an English app; the descriptor list could drop a real item ("glass", a household food);
+bracketed "sparkling" water counted as tap water; "medium" and "lite" counted as sizes; the
+catalogue export gave Norish's own food as an Open Food Facts id; an apostrophe broke the pasted
+repair record; a conflict hid the earlier amount once its row was gone.
+
+Outstanding:
+
+- Owner approval to merge, then separately to deploy.
+- After deployment: owner acceptance on W51, and optionally the repair, run by the owner.
+- Fresh coriander and the Pantry (W51-10): needs the production evidence listed below.
+- Oda cooking time (W51-04): deferred, below.
+
+`norish-mcp` needs no change.
 
 ## Descriptor coverage, 2026-12-11
 
