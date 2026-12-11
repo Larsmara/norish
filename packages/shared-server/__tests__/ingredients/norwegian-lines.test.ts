@@ -86,6 +86,14 @@ en: spaghetti
 nb: spaghetti
 
 en: chocolate
+
+en: yoghurt
+
+en: ice cream
+sv: glass
+
+en: reindeer
+de: ren
 `;
 
 describe("Norwegian lines written food, descriptor", () => {
@@ -133,6 +141,15 @@ describe("Norwegian lines written food, descriptor", () => {
     await expect(idsOf("Tacomiks, krydder")).resolves.not.toContain((await idsOf("krydder"))[0]);
   });
 
+  // Norwegian words that name a food in another language, after a name filed as English.
+  it.each([
+    ["Yoghurt, glass", "yoghurt"],
+    ["Yoghurt, ren", "yoghurt"],
+    ["Pasta, glass", "pasta"],
+  ])("reads %s as the one food %s, though the name is also English", async (line, food) => {
+    await expect(idsOf(line)).resolves.toEqual(await idsOf(food));
+  });
+
   it("still adds no spice once the unknown food was learnt from an English app", async () => {
     const actor = { userId, householdId, locale: "en" };
     const [first] = await resolveLineFoods(["Tacomiks, krydder"], actor);
@@ -151,7 +168,7 @@ describe("Norwegian lines written food, descriptor", () => {
     ["Smør eller olje", ["smør", "olje"]],
     ["Pasta, spaghetti", ["spaghetti"]],
     ["Salt, havsalt", ["havsalt"]],
-    // An English first food keeps its list: "malt" describes only in Norwegian.
+    // Both are English foods, so the list stands.
     ["Chocolate, malt", ["chocolate", "malt"]],
   ])("still reads %s as %j", async (line, foods) => {
     const expected = (await Promise.all(foods.map(idsOf))).flat();

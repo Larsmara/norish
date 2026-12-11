@@ -28,8 +28,8 @@ seven W51 recipes (public Oda pages).
 | W51-02 chicken stock mismatch | confirmed | only "kraft, kylling" is spelled; "kyllingkraft"/"kyllingbuljong" are unknown. Same for vegetable stock |
 | W51-11 salt does not cover sea salt | intended (Q3) | a generic food never covers a specific one |
 | W51-01, W51-05 | intended | a specific food covers the generic one |
-| W51-04 time differs from Oda's search | intended | Oda's page shows one time and its structured data another, for exactly those four recipes; Norish imports the structured value. No fix (Q8) |
-| W51-10 fresh coriander not "in pantry" | **unverified** | both recipe lines read as coriander; depends on the household's pantry entry. No fix without it |
+| W51-04 time differs from Oda's search | **deferred** | Oda publishes two different times; Norish imports the structured one. Evidence below |
+| W51-10 fresh coriander not "in pantry" | **unverified** | depends on the household's pantry entry. One possible cause reproduced, see below |
 | W51-16 water on the list | confirmed, change approved (Q6) | water is an ordinary requirement |
 | W51-14, W51-12, W51-13, W51-15, W51-17–20 | see ticket 02 | UI |
 
@@ -39,7 +39,8 @@ seven W51 recipes (public Oda pages).
 1. "Muskatnøtt, malt", "Tacomiks, krydder", "Rømme, lett", "Pepper, sort" and "Olje, raps" each name
    one food. The line's text is stored unchanged.
 2. "Salt, pepper", "Salt og pepper", "Smør eller olje", "Pasta, spaghetti" and "Salt, havsalt" read
-   as before. A descriptor is ignored only after a Norwegian or unknown first food.
+   as before. A listed descriptor is ignored after any first food, unless the word is a food in the
+   same language as that name ("chocolate, malt").
 3. "Fløte, plantebasert" is a plant cream, not cream or a kind of it.
 4. "Kraft, kylling", "kyllingkraft" and "kyllingbuljong" are one food; so are "grønnsaksbuljong" and
    "grønnsakbuljong".
@@ -91,3 +92,57 @@ Not deployed. Not verified: the owner acceptance on W51, and why fresh coriander
 the Pantry (it depends on the household's own pantry entry, which was not read), so nothing was
 changed for it. Recipe time from Oda differs because Oda's structured data differs from its page;
 nothing was changed for it either. `norish-mcp` needs no change.
+
+## Descriptor coverage, 2026-12-11
+
+The first version listed only the words seen in W51 and applied them only after a Norwegian,
+Danish, Swedish or unknown first food. Measured against the full Open Food Facts taxonomy, 83
+common food names each followed by one of 40 Norwegian words (3,320 lines):
+
+| | lines read as two or more foods |
+| --- | --- |
+| first version | 385 |
+| now | 14 (13 are "…, malt" after an English name, kept as a list; 1 is "paprika, sur") |
+
+Two causes: the catalogue files many Norwegian food names only as English ("yoghurt", "egg",
+"salt"), so the words never applied there; and ordinary adjectives and packaging words are foods in
+other languages ("mager", "fin", "sur", "ekstra", "små" → butter, "glass" → ice cream, "ren" →
+reindeer). Both are handled in the existing mechanism: a longer word list, and a language test that
+asks about both words. A wider run (174 words, 14,442 lines) left 97: 76 are "…, salt", a real
+second food. The list was built from these runs, so its coverage of unseen words is unmeasured.
+
+## Deferred: Oda cooking time (W51-04)
+
+Deferred, not fixed. The seven recipe pages were fetched on 2026-12-11. `totalTime` is the
+schema.org value in the page's JSON-LD, which Norish's import reads; "page" is the time printed under
+the title.
+
+| Oda recipe | `totalTime` | page |
+| --- | --- | --- |
+| 2674 pulled pork taco | 35 | 30 |
+| 2835 blomkålsuppe med kikerter | 30 | 25 |
+| 2951 piccata med reker | 40 | 25 |
+| 3042 ovnsbakt torsk med pesto | 60 | 40 |
+| 4823 BBQ-laks | 20 | 20 |
+| 4840 kremet sitronkylling | 20 | 20 |
+| 5066 alt-i-ett vegetarlasagne | 45 | 45 |
+
+The two disagree for exactly four recipes, the number the acceptance round reported. The difference
+is in what Oda publishes, so Norish imports what the page's structured data says. Preferring the
+printed text would need an Oda-specific scraper, which Q8 (a concrete, proportionate fix only) does
+not justify. Not established: which of the two Oda considers right, or that the household compared
+against the printed value rather than Oda's search listing.
+
+## Open: fresh coriander and the Pantry (W51-10)
+
+Both W51 recipes that use it write plain "Koriander", which reads as coriander. Against the full
+taxonomy, a Pantry entry typed as "Koriander", "Fersk koriander", "Koriander, fersk", "Frisk
+koriander", "Korianderblader", "Fresh coriander" or "cilantro" covers that line. **"Koriander
+fersk"** (no comma) does not: it becomes a new food with no parent. That is one way to get the
+observed miss, not shown to be what happened, so nothing is changed.
+
+Needed, read-only, from the Norish connector: `list_pantry` (the coriander entry's name,
+`ingredientId` and `ancestorIds`) and `get_shopping_list` (name and `ingredientId` of the coriander
+row). If the ids are equal, or the row's id is among the entry's ancestors, the fault is in the
+screen; otherwise it is in how one of the two names was read.
+

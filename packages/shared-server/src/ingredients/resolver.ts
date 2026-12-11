@@ -502,23 +502,26 @@ function matchLater(
 const MAY_BE_NORWEGIAN: ReadonlySet<string> = new Set(["da", "sv"]);
 
 /**
- * Whether a later piece only describes the first food ("muskatnøtt, malt"), however another
- * language reads it. A first food the seed knows in a language the word is no descriptor in
- * keeps the list ("chocolate, malt"). A household's own spelling says nothing: its language is
- * the one its writer's app was set to.
+ * Whether a later piece only describes the first food ("muskatnøtt, malt"), though `food` is what
+ * another language reads it as. The list stands where the seed knows both in one language the word
+ * is no descriptor in ("chocolate, malt"). A household's own spelling says nothing: its language
+ * is the one its writer's app was set to.
  */
-function describes(piece: Spelling, first: IngredientAliasRow | undefined): boolean {
+function describes(
+  piece: Spelling,
+  first: IngredientAliasRow | undefined,
+  food: IngredientAliasRow
+): boolean {
   const languages = piece.rules.descriptors.get(piece.fold);
 
   if (!languages) return false;
-
-  return (
-    !first?.seeded ||
-    !first.locale ||
-    catalogueLanguagesFor(first.locale).some(
-      (l) => languages.has(l) || (MAY_BE_NORWEGIAN.has(l) && languages.has("nb"))
-    )
+  if (!first?.seeded || !first.locale || !food.seeded || !food.locale) return true;
+  const ofFirst = catalogueLanguagesFor(first.locale);
+  const mayDescribe = ofFirst.some(
+    (l) => languages.has(l) || (MAY_BE_NORWEGIAN.has(l) && languages.has("nb"))
   );
+
+  return mayDescribe || !catalogueLanguagesFor(food.locale).some((l) => ofFirst.includes(l));
 }
 
 /** What a comma list's later known foods say: a kind of its first food, and foods beside it. */
@@ -539,9 +542,11 @@ async function laterFoods(
     // Only the whole text as written, known, is no list.
     if (known.has(spelling.fold)) return [];
     const first = matchRead(spelling, known);
-    const foods = pieces.flatMap((piece) =>
-      describes(piece, first) ? [] : (matchLater(piece, known) ?? [])
-    );
+    const foods = pieces.flatMap((piece) => {
+      const food = matchLater(piece, known);
+
+      return food && !describes(piece, first, food) ? [food] : [];
+    });
 
     return foods.length > 0 ? [{ spelling, foods, first }] : [];
   });
