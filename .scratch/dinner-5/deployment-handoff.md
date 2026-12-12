@@ -15,13 +15,23 @@ production change exists yet. Each step below needs the owner's authorization.
 From a clean checkout of exactly that commit, with no production environment files:
 
 ```bash
-git fetch origin && git checkout --detach fe65b2b2efaa39846016cf63607f21651ea0efa9
+git fetch origin --tags
+# Stop if the local or remote release tag already exists; never move it.
+! git show-ref --verify --quiet refs/tags/v0.28.0-beta-dinner.5 || exit 1
+# Verify remote absence with git ls-remote --exit-code; only status 2 means no match.
+if git ls-remote --exit-code origin refs/tags/v0.28.0-beta-dinner.5; then exit 1; else test "$?" -eq 2 || exit 1; fi
+git checkout --detach fe65b2b2efaa39846016cf63607f21651ea0efa9
+test -z "$(git status --porcelain)" || exit 1
+# Check the registry using the same authenticated owner Docker context as the release script.
+# Only a verified manifest-not-found result permits proceeding; auth/network errors are blockers.
+sudo docker manifest inspect ghcr.io/larsmara/norish:v0.28.0-beta-dinner.5
+# Continue with the following commands only after confirming manifest absence.
 git tag v0.28.0-beta-dinner.5 fe65b2b2efaa39846016cf63607f21651ea0efa9
 git push origin v0.28.0-beta-dinner.5
 bash tooling/github/local-release.sh v0.28.0-beta-dinner.5
 ```
 
-The script runs the full gates, builds the image, checks both migration journals before and after a
+The script runs the full gates (including both browser projects; do not bypass a failed gate or use the dinner.3 reuse mode), builds the image, checks both migration journals before and after a
 restart, and prompts before pushing `ghcr.io/larsmara/norish:v0.28.0-beta-dinner.5`. Never move a
 published tag. Record the digest and source SHA in the infrastructure change. Then pin the digest in
 `platform/norish/compose.yaml` through a reviewed infrastructure PR and deploy the Norish stack only
@@ -32,6 +42,7 @@ through Komodo, as for dinner.4 (#206).
 1. Backup status OK and a recent Norish recovery point (infrastructure backup tooling). Do not restore onto production to test.
 2. Note the current digest, which is the rollback target: the dinner.4 pin in `platform/norish/compose.yaml` (`v0.28.0-beta-dinner.4@sha256:159f87ee49e6aae6d2dfb9f73a4f7b8aa0c3154a5575f5744c29298209a1bfd3`).
 3. Confirm weekly planning stays disabled.
+4. Before deployment, verify dinner.4 can start and read a representative synthetic database upgraded by the exact dinner.5 image, including the catalogue refresh; check recipe, grocery and pantry references and migration journals. Exercise the downgrade and record its evidence. This compatibility test has not yet been performed. The release script's clean-install smoke test is not a downgrade test.
 
 ## Upgrade considerations
 
@@ -44,21 +55,32 @@ through Komodo, as for dinner.4 (#206).
 
 ## Rollback
 
-No database change to undo. Revert the Norish pin in `platform/norish/compose.yaml` to the dinner.4 digest through a reviewed infrastructure PR and redeploy that stack. The added spellings stay in the catalogue; dinner.4's refresh removes plant-based cream if nothing uses it. A repair that was applied is undone with the tool's restore step (its undo record), and a household food merged into coriander is undone by moving the spelling back out (a Pantry entry merged into an existing one is not restored). Do not restore the database for a rollback of this release.
+Application rollback is distinct from complete database-state rollback. There is no new schema migration, but the catalogue refresh and seed correction state are persistent writes. The version gate uses inequality, so dinner.4 can rerun its version-5 corrections on a version-6 database; the existing correction moves are identical in the two source revisions, but that is not runtime proof of downgrade compatibility. Revert the Norish pin in `platform/norish/compose.yaml` to the dinner.4 digest through a reviewed infrastructure PR and redeploy that stack. Added spellings may persist and a later refresh may remove unused seeded foods; do not assume byte-for-byte restoration or claim a verified rollback before the isolated downgrade check. A repair that was applied is undone with the tool's restore step (its undo record), and a household food merged into coriander is undone by moving the spelling back out (a Pantry entry merged into an existing one is not restored). Do not automatically restore the database for an application rollback. If data integrity is affected, stop and use the separately authorized recovery procedure with the verified recovery point.
 
-## W51 acceptance checklist (after deployment; read-only unless the owner chooses a repair)
+## W51 acceptance checklist (after deployment)
 
 Do not reset W51, run the obsolete remediation plan, change the Oda cart or enable scheduling.
 
-- [ ] App starts healthy; existing W51 grocery rows keep their ids, versions and manual edits.
+### Read-only baseline and post-deploy checks
+
+- [ ] Capture baseline before deployment; app starts healthy and existing W51 grocery IDs, versions, quantities and manual/completed state match baseline.
+- [ ] Both MCP integrations return the same native shopping-list groups and source rows; compare normalized output rather than ordering.
+- [ ] Grocery group counts match visible groups in grouped mode and individual rows in ungrouped mode; amounts retain up to three locale-aware decimals (e.g. 0,25, not 0,3), without unnecessary zeros.
+- [ ] Accepted week links to the correct finalized dinner editor; inspect without editing.
+- [ ] Existing preview can be inspected without writes; confirm counts, recipe origins and actual current conflict quantities where applicable.
+
+### Separately authorized temporary tests and corrections
+
+Do not create recipes, pantry entries, edit servings, remove groceries or apply reconciliation without explicit owner approval. Use isolated fixtures where possible; do not change the accepted W51 proposal. Capture the baseline, identify the exact rows affected, review previews, restore intended servings, and verify the resulting state.
 - [ ] "Muskatnøtt, malt" imports as nutmeg alone; "Tacomiks, krydder" and "Fløte, plantebasert" each read as one food (a new import or a test recipe, not a change to W51 recipes).
 - [ ] "tablett Grønnsaksbuljong" shows 1 tablet, localized.
 - [ ] Rows differing only in size or grade ("extra virgin" olive oil) show as one group, with their own names kept.
 - [ ] Cream in the Pantry does not mark plant cream; salt does not mark sea salt.
 - [ ] A weekly preview adds no tap water; manual water is untouched.
-- [ ] The weekly preview lists every change with recipe and quantity; an accepted week links to its dinner editor.
+- [ ] With owner approval, repeat W51 cod 2→4→2 serving reconciliation; preview every operation, recipe and actual current conflict quantity, verify explicit apply, stable IDs, expected version increments only for automatic changed rows, and preservation of manual milk, rice, garlic and completed onions. Verify both MCP reads agree after each apply and a final no-op preview. Re-establish expected baseline after any approved correction first.
+- [ ] Deliberate removal, candidate discard and stale preview rejection: use isolated fixtures, or a separately approved disposable production test; confirm removed rows stay protected and stale preview cannot apply.
 - [ ] Pepper icon is peppercorns; a failing picture shows the fallback.
-- [ ] New Pantry entry "Koriander frisk" (test) reads as coriander; the existing entry is corrected by the owner as above, then coriander shows "In pantry".
+- [ ] Verify exact coriander spelling in an isolated new-entry fixture (existing household spelling can shadow the new alias). With owner approval remove only the existing "Koriander frisk" pantry entry and add "Koriander"; verify grocery presence and no unrelated changes. Prefer this narrow UI correction to a broader ingredient merge.
 - [ ] Optional repair: preview lists only the wrong lines; apply only the chosen ones; re-preview is empty; **Update groceries** reviewed.
 - [ ] Accepted as documented, not defects: Oda cooking time (W51-04, deferred), descriptor limits in `DOWNSTREAM.md`, intentional "specific covers generic" Pantry behaviour (W51-01, 05, 11).
 - [ ] Owner records acceptance in the Mimir handover.
