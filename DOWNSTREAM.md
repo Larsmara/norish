@@ -77,6 +77,14 @@ Known limits:
 
 Run full verification, Docker build, migration/boot smoke tests and publication on the local development server. GHCR remains the registry; Komodo deploys digest-pinned images through reviewed infrastructure changes. Hosted workflows remain available as fallback, not required in addition. No new runner or authority is required.
 
+One command (preflight, tag, then `local-release.sh`; every refusal happens before the immutable tag exists):
+
+```bash
+bash tooling/github/release.sh v0.28.0-beta-dinner.N <40-hex source sha on origin/main>
+```
+
+It refuses an unclean tree, a source not on `origin/main`, an existing local or remote tag, an existing registry image or a registry error, and asks you to type the tag before tagging. `local-release.sh` still performs every build, test, smoke and publish gate and its own publish confirmation. The manual steps below remain valid.
+
 Create and push an immutable release tag on the reviewed source. Run from a clean checkout of that exact source tree with the installed Node/pnpm/uvx toolchain, Playwright host dependencies and existing owner Docker/GHCR access. Do not use a checkout with local production environment files. For future tags containing the script:
 
 ```bash
