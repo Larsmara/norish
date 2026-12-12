@@ -12,7 +12,7 @@ production change exists yet. Each step below needs the owner's authorization.
 
 ## Build and publish (owner, local release)
 
-From a clean checkout of exactly that commit, with no production environment files:
+Owner-operated release only, using the approved rootful Docker build context (not the production rootless runtime). Verify host, user, repository origin, toolchain and a clean checkout before running these commands. Use a separate shell, with `set -euo pipefail`; do not pipe the interactive release script through a heredoc. No production environment files.
 
 ```bash
 git fetch origin --tags
@@ -24,8 +24,11 @@ git checkout --detach fe65b2b2efaa39846016cf63607f21651ea0efa9
 test -z "$(git status --porcelain)" || exit 1
 # Check the registry using the same authenticated owner Docker context as the release script.
 # Only a verified manifest-not-found result permits proceeding; auth/network errors are blockers.
-sudo docker manifest inspect ghcr.io/larsmara/norish:v0.28.0-beta-dinner.5
-# Continue with the following commands only after confirming manifest absence.
+if output=$(sudo docker manifest inspect ghcr.io/larsmara/norish:v0.28.0-beta-dinner.5 2>&1); then
+  echo 'Release image already exists; stop.' >&2; exit 1
+elif ! printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|manifest.*not found'; then
+  printf '%s\n' "$output" >&2; exit 1
+fi
 git tag v0.28.0-beta-dinner.5 fe65b2b2efaa39846016cf63607f21651ea0efa9
 git push origin v0.28.0-beta-dinner.5
 bash tooling/github/local-release.sh v0.28.0-beta-dinner.5
@@ -72,6 +75,7 @@ Do not reset W51, run the obsolete remediation plan, change the Oda cart or enab
 ### Separately authorized temporary tests and corrections
 
 Do not create recipes, pantry entries, edit servings, remove groceries or apply reconciliation without explicit owner approval. Use isolated fixtures where possible; do not change the accepted W51 proposal. Capture the baseline, identify the exact rows affected, review previews, restore intended servings, and verify the resulting state.
+
 - [ ] "Muskatnøtt, malt" imports as nutmeg alone; "Tacomiks, krydder" and "Fløte, plantebasert" each read as one food (a new import or a test recipe, not a change to W51 recipes).
 - [ ] "tablett Grønnsaksbuljong" shows 1 tablet, localized.
 - [ ] Rows differing only in size or grade ("extra virgin" olive oil) show as one group, with their own names kept.
